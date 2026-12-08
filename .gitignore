@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.py[cod]
+*.log
+*.dump
+*.sql
+.pytest_cache/
+.coverage
