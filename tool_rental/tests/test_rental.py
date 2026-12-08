@@ -58,6 +58,43 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(UserError):
             second.action_rent()
 
+    def test_different_users_cannot_issue_same_tool(self):
+        user_group = self.env.ref("tool_rental.group_tool_rental_user")
+        user_one = self.env["res.users"].create({
+            "name": "Rental User One", "login": "rental_user_one",
+        })
+        user_two = self.env["res.users"].create({
+            "name": "Rental User Two", "login": "rental_user_two",
+        })
+        user_group.write({"user_ids": [(4, user_one.id), (4, user_two.id)]})
+
+        def make_user_order(user, suffix):
+            return self.env["tool.rental.order"].with_user(user).create({
+                "partner_id": self.partner.id,
+                "user_id": user.id,
+                "date_issue": fields.Date.today(),
+                "planned_return_date": fields.Date.today() + timedelta(days=2),
+                "line_ids": [(0, 0, {
+                    "line_type": "tool",
+                    "item_id": self.item.id,
+                    "description": "Rotary Hammer " + suffix,
+                    "days": 2,
+                    "price_per_day": 10,
+                })],
+            })
+
+        order_one = make_user_order(user_one, "one")
+        order_two = make_user_order(user_two, "two")
+        order_one.action_rent()
+
+        visible_active_lines = self.env["tool.rental.order.line"].with_user(user_two).search([
+            ("item_id", "=", self.item.id), ("order_id.state", "in", ("rented", "paid")),
+        ])
+        self.assertFalse(visible_active_lines)
+        self.assertFalse(self.item.with_user(user_two).available)
+        with self.assertRaises(UserError):
+            order_two.action_rent()
+
     def test_return_wizard_adds_late_penalty(self):
         order = self._make_order("late", days=2)
         order.action_rent()

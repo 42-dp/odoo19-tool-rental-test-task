@@ -25,8 +25,9 @@ class ToolRentalItem(models.Model):
 
     @api.depends("rental_line_ids.order_id.state")
     def _compute_available(self):
+        rental_lines = self.env["tool.rental.order.line"].sudo()
         for item in self:
-            item.available = not self.env["tool.rental.order.line"].search_count(
+            item.available = not rental_lines.search_count(
                 [("item_id", "=", item.id), ("order_id.state", "in", ("rented", "paid"))]
             )
 
@@ -34,7 +35,7 @@ class ToolRentalItem(models.Model):
         if operator not in ("=", "!="):
             return []
         want_available = bool(value) if operator == "=" else not bool(value)
-        occupied = self.env["tool.rental.order.line"].search(
+        occupied = self.env["tool.rental.order.line"].sudo().search(
             [("order_id.state", "in", ("rented", "paid"))]
         ).mapped("item_id").ids
         domain = [("id", "not in" if want_available else "in", occupied)]

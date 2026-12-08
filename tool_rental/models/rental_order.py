@@ -120,7 +120,8 @@ class ToolRentalOrder(models.Model):
                 "SELECT id FROM tool_rental_item WHERE id IN %s ORDER BY id FOR UPDATE",
                 [tuple(item_ids)],
             )
-        occupied = self.env["tool.rental.order.line"].search([
+        # Record rules hide other users' lines; availability must be checked globally.
+        occupied = self.env["tool.rental.order.line"].sudo().search([
             ("item_id", "in", item_ids), ("order_id.state", "in", ("rented", "paid")),
             ("order_id", "not in", self.ids),
         ])
