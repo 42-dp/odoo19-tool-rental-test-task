@@ -2,8 +2,11 @@ import hashlib
 import hmac
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from datetime import timedelta
 
+import requests
 from odoo import SUPERUSER_ID, api, fields
 from odoo.tests import HttpCase, tagged
 
@@ -96,6 +99,35 @@ class TestToolRentalPaymentWebhook(HttpCase):
             transaction_id=second_transaction,
         )
         self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.env["tool.rental.payment"].search_count([
+            ("order_id", "=", self.order.id),
+        ]), 1)
+
+    def test_concurrent_payments_for_one_contract_create_one_payment(self):
+        bodies = [
+            self._payload(transaction_id="parallel-a-%s" % self.order.id),
+            self._payload(transaction_id="parallel-b-%s" % self.order.id),
+        ]
+        barrier = Barrier(len(bodies))
+
+        def send(body):
+            signature = hmac.new(self.secret.encode(), body, hashlib.sha256).hexdigest()
+            barrier.wait(timeout=10)
+            with requests.Session() as session:
+                response = session.post(
+                    self.base_url() + "/tool_rental/webhook/payment",
+                    data=body,
+                    headers={"Content-Type": "application/json", "X-Signature": signature},
+                    cookies=self.opener.cookies,
+                    timeout=30,
+                )
+            return response.status_code
+
+        with self.allow_requests(all_requests=True):
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                statuses = list(executor.map(send, bodies))
+
+        self.assertCountEqual(statuses, [200, 422])
         self.assertEqual(self.env["tool.rental.payment"].search_count([
             ("order_id", "=", self.order.id),
         ]), 1)
