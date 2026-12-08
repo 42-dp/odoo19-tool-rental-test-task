@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from odoo import fields
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase
 
 
@@ -216,6 +216,8 @@ class TestToolRental(TransactionCase):
         order = self._make_order("late", days=2)
         order.action_rent()
         order.sudo().write({"state": "paid"})
+        # A later catalog price change must not alter this contract's agreed penalty rate.
+        self.item.daily_rate = 100
         actual_date = order.planned_return_date + timedelta(days=2)
         wizard = self.env["tool.rental.return.wizard"].create({
             "order_id": order.id,
@@ -228,3 +230,25 @@ class TestToolRental(TransactionCase):
         self.assertEqual(penalties.price_per_day, 15)
         self.assertEqual(order.amount_total, 50)
         self.assertEqual(order.state, "returned")
+
+    def test_tool_currency_must_match_contract_currency(self):
+        other_currency = self.env["res.currency"].with_context(active_test=False).search([
+            ("id", "!=", self.env.company.currency_id.id),
+        ], limit=1)
+        self.assertTrue(other_currency)
+        other_currency.active = True
+        item = self.env["tool.rental.item"].create({
+            "name": "USD Tool", "inventory_number": "USD-TOOL-001",
+            "daily_rate": 10, "currency_id": other_currency.id,
+        })
+        today = fields.Date.today()
+        with self.assertRaises(ValidationError):
+            self.env["tool.rental.order"].create({
+                "partner_id": self.partner.id,
+                "date_issue": today,
+                "planned_return_date": today + timedelta(days=1),
+                "line_ids": [(0, 0, {
+                    "line_type": "tool", "item_id": item.id,
+                    "description": item.name, "days": 1, "price_per_day": 10,
+                })],
+            })

@@ -141,6 +141,20 @@ class ToolRentalOrder(models.Model):
             if order.date_issue and order.actual_return_date and order.actual_return_date < order.date_issue:
                 raise ValidationError(_("Actual return date cannot be before issue date."))
 
+    @api.constrains("currency_id", "line_ids.item_id.currency_id")
+    def _check_item_currency(self):
+        for order in self:
+            mismatched = order.line_ids.filtered(
+                lambda line: line.line_type == "tool"
+                and line.item_id
+                and line.item_id.currency_id != order.currency_id
+            )
+            if mismatched:
+                raise ValidationError(_(
+                    "Every rented tool must use the contract currency (%s).",
+                    order.currency_id.name,
+                ))
+
     def action_rent(self):
         for order in self:
             if order.state != "draft":
@@ -280,6 +294,17 @@ class ToolRentalOrderLine(models.Model):
             ])
             if duplicate:
                 raise ValidationError(_("A tool can appear only once on a rental contract."))
+
+    @api.constrains("order_id", "item_id", "line_type")
+    def _check_item_currency(self):
+        for line in self.filtered(lambda rec: rec.line_type == "tool" and rec.item_id):
+            if line.item_id.currency_id != line.order_id.currency_id:
+                raise ValidationError(_(
+                    "Tool %(tool)s uses %(item_currency)s, but the contract uses %(order_currency)s.",
+                    tool=line.item_id.display_name,
+                    item_currency=line.item_id.currency_id.name,
+                    order_currency=line.order_id.currency_id.name,
+                ))
 
     @api.onchange("item_id")
     def _onchange_item_id(self):

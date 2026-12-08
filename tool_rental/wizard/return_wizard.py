@@ -32,7 +32,7 @@ class ToolRentalReturnWizard(models.TransientModel):
                     "line_type": "penalty",
                     "description": _("Late return fee: %(tool)s", tool=line.item_id.name),
                     "days": overdue_days,
-                    "price_per_day": line.item_id.daily_rate * 1.5,
+                    "price_per_day": line.price_per_day * 1.5,
                 })]})
         # Elevate only after validating that the user can return this paid contract and computing its late fee.
         order.sudo().with_context(tool_rental_return_wizard=True).write({
