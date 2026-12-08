@@ -1,0 +1,62 @@
+from datetime import timedelta
+
+from odoo import fields
+from odoo.exceptions import UserError
+from odoo.tests import TransactionCase
+
+
+class TestToolRental(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.partner = cls.env["res.partner"].create({"name": "Rental Customer"})
+        cls.item = cls.env["tool.rental.item"].create({
+            "name": "Rotary Hammer",
+            "inventory_number": "HAMMER-001",
+            "daily_rate": 10,
+            "currency_id": cls.env.company.currency_id.id,
+        })
+
+    def _make_order(self, suffix, days=2):
+        today = fields.Date.today()
+        order = self.env["tool.rental.order"].create({
+            "partner_id": self.partner.id,
+            "date_issue": today,
+            "planned_return_date": today + timedelta(days=days),
+            "line_ids": [(0, 0, {
+                "line_type": "tool",
+                "item_id": self.item.id,
+                "description": "Rotary Hammer " + suffix,
+                "days": days,
+                "price_per_day": 10,
+            })],
+        })
+        return order
+
+    def test_contract_total_is_computed(self):
+        order = self._make_order("total")
+        self.assertEqual(order.amount_total, 20)
+
+    def test_tool_cannot_be_issued_twice(self):
+        first = self._make_order("first")
+        second = self._make_order("second")
+        first.action_rent()
+        with self.assertRaises(UserError):
+            second.action_rent()
+
+    def test_return_wizard_adds_late_penalty(self):
+        order = self._make_order("late", days=2)
+        order.action_rent()
+        order.sudo().write({"state": "paid"})
+        actual_date = order.planned_return_date + timedelta(days=2)
+        wizard = self.env["tool.rental.return.wizard"].create({
+            "order_id": order.id,
+            "actual_return_date": actual_date,
+        })
+        wizard.action_apply()
+        penalties = order.line_ids.filtered(lambda line: line.line_type == "penalty")
+        self.assertEqual(len(penalties), 1)
+        self.assertEqual(penalties.days, 2)
+        self.assertEqual(penalties.price_per_day, 15)
+        self.assertEqual(order.amount_total, 50)
+        self.assertEqual(order.state, "returned")

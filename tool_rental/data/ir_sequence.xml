@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seq_tool_rental_order" model="ir.sequence">
+        <field name="name">Tool Rental Contract</field>
+        <field name="code">tool.rental.order</field>
+        <field name="prefix">RENT/%(year)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

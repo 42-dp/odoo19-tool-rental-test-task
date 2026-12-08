@@ -1,0 +1,22 @@
+{
+    "name": "Tool Rental",
+    "summary": "Manage tool rentals, returns, late fees, and payment webhooks",
+    "version": "19.0.1.0.0",
+    "category": "Services/Tools",
+    "license": "LGPL-3",
+    "depends": ["base", "contacts", "mail"],
+    "data": [
+        "security/tool_rental_security.xml",
+        "security/ir.model.access.csv",
+        "data/ir_sequence.xml",
+        "data/ir_cron.xml",
+        "views/tool_rental_item_views.xml",
+        "views/tool_rental_order_views.xml",
+        "views/tool_rental_menus.xml",
+        "views/res_partner_views.xml",
+        "wizard/tool_rental_return_wizard_views.xml",
+        "views/res_config_settings_views.xml",
+    ],
+    "application": True,
+    "installable": True,
+}

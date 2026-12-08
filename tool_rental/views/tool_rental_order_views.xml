@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_tool_rental_order_search" model="ir.ui.view">
+        <field name="name">tool.rental.order.search</field>
+        <field name="model">tool.rental.order</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="partner_id"/><field name="user_id"/>
+                <filter name="overdue" string="Overdue" domain="[('is_overdue', '=', True)]"/>
+                <filter name="my_rentals" string="My Rentals" domain="[('user_id', '=', uid)]"/>
+                <filter name="group_partner" string="Customer" context="{'group_by': 'partner_id'}"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_tool_rental_order_list" model="ir.ui.view">
+        <field name="name">tool.rental.order.list</field>
+        <field name="model">tool.rental.order</field>
+        <field name="arch" type="xml">
+            <list string="Rental Contracts" decoration-danger="is_overdue" decoration-muted="state == 'cancelled'">
+                <field name="name"/><field name="partner_id"/><field name="user_id"/>
+                <field name="date_issue"/><field name="planned_return_date"/><field name="amount_total"/>
+                <field name="currency_id" column_invisible="True"/><field name="is_overdue" widget="boolean_toggle"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-warning="state in ('rented', 'paid')" decoration-success="state == 'returned'" decoration-danger="state == 'cancelled'"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_tool_rental_order_kanban" model="ir.ui.view">
+        <field name="name">tool.rental.order.kanban</field><field name="model">tool.rental.order</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" class="o_kanban_small_column">
+                <field name="name"/><field name="partner_id"/><field name="user_id"/><field name="amount_total"/><field name="currency_id"/><field name="state"/><field name="planned_return_date"/><field name="is_overdue"/>
+                <templates><t t-name="card"><div class="oe_kanban_global_click"><strong><field name="name"/></strong><div><field name="partner_id"/></div><div><field name="user_id"/></div><div><field name="amount_total"/> <field name="currency_id"/></div><div><field name="planned_return_date"/></div><div t-if="record.is_overdue.raw_value" class="text-danger">Overdue</div></div></t></templates>
+            </kanban>
+        </field>
+    </record>
+    <record id="view_tool_rental_order_form" model="ir.ui.view">
+        <field name="name">tool.rental.order.form</field><field name="model">tool.rental.order</field>
+        <field name="arch" type="xml">
+            <form string="Rental Contract">
+                <header>
+                    <button name="action_rent" type="object" string="Issue" class="oe_highlight" invisible="state != 'draft'"/>
+                    <button name="action_open_return_wizard" type="object" string="Return" class="oe_highlight" invisible="state != 'paid'"/>
+                    <button name="action_cancel" type="object" string="Cancel" groups="tool_rental.group_tool_rental_manager" invisible="state not in ('draft', 'rented')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,rented,paid,returned,cancelled"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group><field name="partner_id"/><field name="user_id"/><field name="date_issue"/></group>
+                        <group><field name="planned_return_date"/><field name="actual_return_date"/><field name="is_overdue" readonly="1"/><field name="currency_id"/></group>
+                    </group>
+                    <notebook>
+                        <page string="Rental Lines"><field name="line_ids" readonly="state != 'draft'"><list editable="bottom"><field name="line_type"/><field name="item_id" domain="[('available', '=', True)]" readonly="parent.state != 'draft'"/><field name="description"/><field name="days"/><field name="price_per_day"/><field name="subtotal"/></list></field><group class="oe_subtotal_footer"><field name="amount_total"/></group></page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="action_tool_rental_orders" model="ir.actions.act_window">
+        <field name="name">Rental Contracts</field><field name="res_model">tool.rental.order</field><field name="view_mode">kanban,list,form</field><field name="search_view_id" ref="view_tool_rental_order_search"/>
+    </record>
+</odoo>

@@ -1,0 +1,242 @@
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError, ValidationError
+
+
+class ToolRentalOrder(models.Model):
+    _name = "tool.rental.order"
+    _description = "Tool Rental Contract"
+    _inherit = ["mail.thread", "mail.activity.mixin"]
+    _order = "date_issue desc, id desc"
+
+    name = fields.Char(default="New", required=True, copy=False, index=True, tracking=True)
+    partner_id = fields.Many2one("res.partner", required=True, tracking=True, index=True)
+    user_id = fields.Many2one(
+        "res.users", string="Responsible", required=True, default=lambda self: self.env.user,
+        tracking=True, index=True,
+    )
+    date_issue = fields.Date(required=True, default=fields.Date.context_today, tracking=True)
+    planned_return_date = fields.Date(required=True, tracking=True)
+    actual_return_date = fields.Date(tracking=True)
+    line_ids = fields.One2many("tool.rental.order.line", "order_id", copy=True)
+    amount_total = fields.Monetary(
+        compute="_compute_amount_total", store=True, currency_field="currency_id", tracking=True
+    )
+    currency_id = fields.Many2one(
+        "res.currency", required=True, default=lambda self: self.env.company.currency_id
+    )
+    state = fields.Selection(
+        [("draft", "Draft"), ("rented", "Rented"), ("paid", "Paid"),
+         ("returned", "Returned"), ("cancelled", "Cancelled")],
+        required=True, default="draft", tracking=True, index=True,
+    )
+    is_overdue = fields.Boolean(compute="_compute_is_overdue", store=True, index=True)
+
+    _rental_name_unique = models.Constraint(
+        "unique(name)", "Rental reference must be unique."
+    )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get("state", "draft") != "draft":
+                raise UserError(_("Rental contracts must be created in draft state."))
+            if vals.get("name", "New") == "New":
+                vals["name"] = self.env["ir.sequence"].next_by_code("tool.rental.order") or "New"
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if "line_ids" in vals:
+            for order in self:
+                if order.state == "draft":
+                    continue
+                if not (self.env.context.get("tool_rental_return_wizard") and order.state == "paid"):
+                    raise UserError(_("Rental lines can be changed only in draft contracts."))
+        target_state = vals.get("state")
+        if target_state:
+            allowed = {
+                "draft": {"rented", "cancelled"},
+                "rented": {"paid", "cancelled"},
+                "paid": {"returned"},
+                "returned": set(),
+                "cancelled": set(),
+            }
+            for order in self:
+                if target_state == order.state:
+                    continue
+                if target_state not in allowed.get(order.state, set()):
+                    raise UserError(_("Invalid rental status transition: %(old)s → %(new)s", old=order.state, new=target_state))
+                if target_state == "rented" and not (
+                    self.env.su and self.env.context.get("tool_rental_rent_action")
+                ):
+                    raise UserError(_("Use the Issue action to rent tools."))
+                if target_state == "paid" and not self.env.su:
+                    raise UserError(_("A contract can be marked paid only by a verified payment webhook."))
+                if target_state == "returned" and not (
+                    self.env.su and self.env.context.get("tool_rental_return_wizard")
+                ):
+                    raise UserError(_("Use the Return wizard to complete a return."))
+                if target_state == "cancelled" and not (
+                    self.env.su and self.env.context.get("tool_rental_manager_cancel")
+                ):
+                    raise UserError(_("Only rental managers can cancel contracts."))
+        return super().write(vals)
+
+    @api.depends("line_ids.subtotal")
+    def _compute_amount_total(self):
+        for order in self:
+            order.amount_total = sum(order.line_ids.mapped("subtotal"))
+
+    @api.depends("planned_return_date", "state")
+    def _compute_is_overdue(self):
+        today = fields.Date.context_today(self)
+        for order in self:
+            order.is_overdue = order.state in ("rented", "paid") and bool(
+                order.planned_return_date and order.planned_return_date < today
+            )
+
+    @api.constrains("date_issue", "planned_return_date")
+    def _check_dates(self):
+        for order in self:
+            if order.date_issue and order.planned_return_date and order.planned_return_date < order.date_issue:
+                raise ValidationError(_("Planned return date cannot be before issue date."))
+
+    def action_rent(self):
+        for order in self:
+            if order.state != "draft":
+                raise UserError(_("Only draft contracts can be issued."))
+            if not order.line_ids.filtered(lambda line: line.item_id and line.line_type == "tool"):
+                raise UserError(_("Add at least one tool before issuing the contract."))
+        item_ids = self.mapped("line_ids.item_id").ids
+        item_owners = {}
+        for line in self.env["tool.rental.order.line"].search([
+            ("order_id", "in", self.ids), ("line_type", "=", "tool"), ("item_id", "!=", False),
+        ]):
+            previous_owner = item_owners.setdefault(line.item_id.id, line.order_id.id)
+            if previous_owner != line.order_id.id:
+                raise UserError(_("The same tool cannot be issued by two selected contracts."))
+        if item_ids:
+            # Serialize issue operations for these items, so concurrent requests cannot both pass availability checks.
+            self.env.cr.execute(
+                "SELECT id FROM tool_rental_item WHERE id IN %s ORDER BY id FOR UPDATE",
+                [tuple(item_ids)],
+            )
+        occupied = self.env["tool.rental.order.line"].search([
+            ("item_id", "in", item_ids), ("order_id.state", "in", ("rented", "paid")),
+            ("order_id", "not in", self.ids),
+        ])
+        if occupied:
+            names = ", ".join(occupied.mapped("item_id.name"))
+            raise UserError(_("These tools are already rented: %s", names))
+        # Elevate only the final transition after validating draft status and locking/checking every item.
+        self.sudo().with_context(tool_rental_rent_action=True).write({"state": "rented"})
+        return True
+
+    def action_open_return_wizard(self):
+        self.ensure_one()
+        if self.state != "paid":
+            raise UserError(_("Only paid contracts can be returned."))
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Return Rental"),
+            "res_model": "tool.rental.return.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_order_id": self.id},
+        }
+
+    def action_cancel(self):
+        if not self.env.user.has_group("tool_rental.group_tool_rental_manager"):
+            raise UserError(_("Only rental managers can cancel contracts."))
+        for order in self:
+            if order.state not in ("draft", "rented"):
+                raise UserError(_("Only draft or rented contracts can be cancelled."))
+        self.sudo().with_context(tool_rental_manager_cancel=True).write({"state": "cancelled"})
+        return True
+
+    @api.model
+    def _cron_mark_overdue(self):
+        today = fields.Date.context_today(self)
+        orders = self.search([
+            ("state", "in", ("rented", "paid")), ("planned_return_date", "<", today),
+            ("is_overdue", "=", False),
+        ])
+        orders.write({"is_overdue": True})
+        for order in orders:
+            order.activity_schedule(
+                "mail.mail_activity_data_todo",
+                user_id=order.user_id.id,
+                summary=_("Rental is overdue"),
+                note=_("Contract %s was due on %s.", order.name, order.planned_return_date),
+            )
+        return True
+
+
+class ToolRentalOrderLine(models.Model):
+    _name = "tool.rental.order.line"
+    _description = "Tool Rental Contract Line"
+
+    order_id = fields.Many2one("tool.rental.order", required=True, ondelete="cascade", index=True)
+    line_type = fields.Selection([("tool", "Tool"), ("penalty", "Late penalty")], default="tool", required=True)
+    item_id = fields.Many2one("tool.rental.item", ondelete="restrict", index=True)
+    description = fields.Char(required=True)
+    days = fields.Integer(default=1, required=True)
+    price_per_day = fields.Monetary(required=True, currency_field="currency_id")
+    currency_id = fields.Many2one(related="order_id.currency_id", store=True, readonly=True)
+    subtotal = fields.Monetary(compute="_compute_subtotal", store=True, currency_field="currency_id")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            order = self.env["tool.rental.order"].browse(vals.get("order_id"))
+            if order.state == "draft":
+                continue
+            if not (
+                order.state == "paid"
+                and vals.get("line_type") == "penalty"
+                and self.env.context.get("tool_rental_return_wizard")
+            ):
+                raise UserError(_("Rental lines can be added only to draft contracts."))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if any(line.order_id.state != "draft" for line in self):
+            raise UserError(_("Rental lines can be changed only in draft contracts."))
+        return super().write(vals)
+
+    def unlink(self):
+        if any(line.order_id.state != "draft" for line in self):
+            raise UserError(_("Rental lines can be deleted only from draft contracts."))
+        return super().unlink()
+
+    @api.depends("days", "price_per_day")
+    def _compute_subtotal(self):
+        for line in self:
+            line.subtotal = line.days * line.price_per_day
+
+    @api.constrains("days", "price_per_day", "line_type", "item_id")
+    def _check_line(self):
+        for line in self:
+            if line.days <= 0 or line.price_per_day < 0:
+                raise ValidationError(_("Days must be positive and rate cannot be negative."))
+            if line.line_type == "tool" and not line.item_id:
+                raise ValidationError(_("A tool line must select an item."))
+            if line.line_type == "penalty" and line.item_id:
+                raise ValidationError(_("A penalty line cannot reference an item."))
+
+    @api.constrains("order_id", "item_id", "line_type")
+    def _check_duplicate_tool(self):
+        for line in self.filtered(lambda rec: rec.item_id and rec.line_type == "tool"):
+            duplicate = self.search_count([
+                ("id", "!=", line.id), ("order_id", "=", line.order_id.id),
+                ("item_id", "=", line.item_id.id), ("line_type", "=", "tool"),
+            ])
+            if duplicate:
+                raise ValidationError(_("A tool can appear only once on a rental contract."))
+
+    @api.onchange("item_id")
+    def _onchange_item_id(self):
+        for line in self:
+            if line.item_id:
+                line.description = line.item_id.name
+                line.price_per_day = line.item_id.daily_rate
+

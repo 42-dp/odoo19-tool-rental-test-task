@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_tool_rental" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.tool.rental</field><field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app string="Tool Rental" name="tool_rental" groups="base.group_system">
+                    <block title="Payment Webhook">
+                        <setting string="Webhook Secret" help="HMAC-SHA256 secret shared with the payment service.">
+                            <field name="tool_rental_webhook_secret" password="True"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>
