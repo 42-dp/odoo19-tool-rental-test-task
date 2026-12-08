@@ -44,22 +44,24 @@ class TestToolRentalPaymentWebhook(HttpCase):
             cursor.commit()
         self.order = self.env["tool.rental.order"].browse(order_id)
 
-    def _payload(self):
-        return json.dumps({
+    def _payload(self, **overrides):
+        payload = {
             "order_ref": self.order.name,
             "amount": 50.0,
             "currency": self.order.currency_id.name,
             "status": "success",
             "transaction_id": self.transaction_id,
-        }, separators=(",", ":")).encode()
+        }
+        payload.update(overrides)
+        return json.dumps(payload, separators=(",", ":")).encode()
 
-    def _signature(self):
-        return hmac.new(self.secret.encode(), self._payload(), hashlib.sha256).hexdigest()
+    def _signature(self, **overrides):
+        return hmac.new(self.secret.encode(), self._payload(**overrides), hashlib.sha256).hexdigest()
 
-    def _send(self, signature):
+    def _send(self, signature, **overrides):
         return self.url_open(
             "/tool_rental/webhook/payment",
-            data=self._payload(),
+            data=self._payload(**overrides),
             headers={"Content-Type": "application/json", "X-Signature": signature},
             method="POST",
         )
@@ -80,3 +82,37 @@ class TestToolRentalPaymentWebhook(HttpCase):
         self.assertEqual(response.status_code, 401)
         self.order.invalidate_recordset(["state"])
         self.assertEqual(self.order.state, "rented")
+
+
+    def test_different_payment_cannot_pay_already_paid_contract(self):
+        first = self._send(self._signature())
+        self.assertEqual(first.status_code, 200)
+        second_transaction = "second-%s" % self.order.id
+        response = self._send(
+            self._signature(transaction_id=second_transaction),
+            transaction_id=second_transaction,
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.env["tool.rental.payment"].search_count([
+            ("order_id", "=", self.order.id),
+        ]), 1)
+
+    def test_reused_transaction_id_with_changed_amount_is_rejected(self):
+        first = self._send(self._signature())
+        self.assertEqual(first.status_code, 200)
+        conflicting = self._send(self._signature(amount=51.0), amount=51.0)
+        self.assertEqual(conflicting.status_code, 422)
+        self.assertEqual(self.env["tool.rental.payment"].search_count([
+            ("transaction_id", "=", self.transaction_id),
+        ]), 1)
+
+    def test_overlong_transaction_id_is_rejected_not_truncated(self):
+        long_transaction_id = "x" * 256
+        response = self._send(
+            self._signature(transaction_id=long_transaction_id),
+            transaction_id=long_transaction_id,
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertFalse(self.env["tool.rental.payment"].search([
+            ("transaction_id", "=", long_transaction_id[:255]),
+        ]))
