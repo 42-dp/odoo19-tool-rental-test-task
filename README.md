@@ -36,6 +36,14 @@ make test
 
 GitHub Actions запускає повний стек і `make test` на кожен `push` та `pull_request`.
 
+## Pre-commit lint
+
+```sh
+python -m pip install pre-commit
+pre-commit install
+pre-commit run --all-files
+```
+
 ## Оплата и подпись вебхука
 
 Задайте секрет в **Settings → Tool Rental → Payment Webhook → Webhook Secret**. Он хранится в параметре конфигурации Odoo `tool_rental.webhook_secret`; в исходниках секрета нет. Сервис принимает обычный JSON на `POST /tool_rental/webhook/payment` через nginx. Подпись — lowercase hex HMAC-SHA256 от байтов тела запроса в заголовке `X-Signature`.
@@ -59,4 +67,4 @@ curl -i -X POST "http://localhost:8080/tool_rental/webhook/payment" \
 - Активной выдачей считаются статусы `rented` и `paid`. Перед выдачей строки инструментов блокируются в PostgreSQL (`FOR UPDATE`), чтобы параллельные операции не выдали один инструмент дважды.
 - Группа менеджера отдельна от группы пользователя: правила записей ограничивают договоры и их строки ответственным, менеджер не попадает под эти правила и имеет полный доступ, включая отмену и удаление.
 - Секрет вебхука задаётся в настройках Odoo после первого входа. Для запуска интерфейса дополнительных ручных шагов нет.
-- Не реализованы бонусные pre-commit hooks. PDF-акт, CI GitHub Actions и украинский перевод реализованы. Для production deployment замените демонстрационные параметры в `.env.example`, включите TLS на внешнем балансировщике/nginx и настройте резервное копирование томов.
+- PDF-акт, CI GitHub Actions, украинский перевод и Ruff pre-commit hook реализованы. Для production deployment замените демонстрационные параметры в `.env.example`, включите TLS на внешнем балансировщике/nginx и настройте резервное копирование томов.
