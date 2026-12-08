@@ -5,6 +5,7 @@
     "category": "Services/Tools",
     "license": "LGPL-3",
     "depends": ["base", "contacts", "mail"],
+    "post_init_hook": "post_init_hook",
     "data": [
         "security/tool_rental_security.xml",
         "security/ir.model.access.csv",

@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="partner_demo_customer" model="res.partner">
+    <record id="partner_demo_company" model="res.partner">
         <field name="name">Demo Construction Ltd.</field>
         <field name="is_company">True</field>
-        <field name="email">demo@example.com</field>
+        <field name="email">construction@example.com</field>
+    </record>
+    <record id="partner_demo_individual" model="res.partner">
+        <field name="name">Demo Customer</field>
+        <field name="email">customer@example.com</field>
     </record>
 
     <record id="item_demo_rotary_hammer" model="tool.rental.item">
@@ -16,28 +20,87 @@
         <field name="inventory_number">DEMO-SAW-001</field>
         <field name="daily_rate">320</field>
     </record>
+    <record id="item_demo_drill" model="tool.rental.item">
+        <field name="name">Cordless Drill</field>
+        <field name="inventory_number">DEMO-DRILL-001</field>
+        <field name="daily_rate">180</field>
+    </record>
+    <record id="item_demo_generator" model="tool.rental.item">
+        <field name="name">Portable Generator</field>
+        <field name="inventory_number">DEMO-GENERATOR-001</field>
+        <field name="daily_rate">900</field>
+    </record>
+    <record id="item_demo_ladder" model="tool.rental.item">
+        <field name="name">Extension Ladder</field>
+        <field name="inventory_number">DEMO-LADDER-001</field>
+        <field name="daily_rate">80</field>
+    </record>
+    <record id="item_demo_air_compressor" model="tool.rental.item">
+        <field name="name">Air Compressor</field>
+        <field name="inventory_number">DEMO-COMPRESSOR-001</field>
+        <field name="daily_rate">600</field>
+    </record>
 
     <record id="order_demo_draft" model="tool.rental.order">
         <field name="name">RENT/DEMO/0001</field>
-        <field name="partner_id" ref="partner_demo_customer"/>
+        <field name="partner_id" ref="partner_demo_company"/>
         <field name="user_id" ref="base.user_admin"/>
         <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
-        <field name="planned_return_date" eval="time.strftime('%Y-%m-%d')"/>
-        <field name="line_ids" eval="[
-            (0, 0, {
-                'line_type': 'tool',
-                'item_id': ref('item_demo_rotary_hammer'),
-                'description': 'Rotary Hammer',
-                'days': 1,
-                'price_per_day': 450,
-            }),
-            (0, 0, {
-                'line_type': 'tool',
-                'item_id': ref('item_demo_circular_saw'),
-                'description': 'Circular Saw',
-                'days': 1,
-                'price_per_day': 320,
-            }),
-        ]"/>
+        <field name="planned_return_date" eval="(datetime.now() + timedelta(days=3)).strftime('%Y-%m-%d')"/>
+        <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_rotary_hammer'), 'description': 'Rotary Hammer', 'days': 3, 'price_per_day': 450}), (0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_circular_saw'), 'description': 'Circular Saw', 'days': 2, 'price_per_day': 320})]"/>
+    </record>
+
+    <record id="order_demo_rented" model="tool.rental.order">
+        <field name="name">RENT/DEMO/0002</field>
+        <field name="partner_id" ref="partner_demo_individual"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
+        <field name="planned_return_date" eval="(datetime.now() + timedelta(days=4)).strftime('%Y-%m-%d')"/>
+        <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_drill'), 'description': 'Cordless Drill', 'days': 2, 'price_per_day': 180})]"/>
+    </record>
+
+    <record id="order_demo_paid" model="tool.rental.order">
+        <field name="name">RENT/DEMO/0003</field>
+        <field name="partner_id" ref="partner_demo_company"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
+        <field name="planned_return_date" eval="(datetime.now() + timedelta(days=3)).strftime('%Y-%m-%d')"/>
+        <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_generator'), 'description': 'Portable Generator', 'days': 2, 'price_per_day': 900})]"/>
+    </record>
+
+    <record id="order_demo_returned" model="tool.rental.order">
+        <field name="name">RENT/DEMO/0004</field>
+        <field name="partner_id" ref="partner_demo_individual"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
+        <field name="planned_return_date" eval="(datetime.now() + timedelta(days=2)).strftime('%Y-%m-%d')"/>
+        <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_ladder'), 'description': 'Extension Ladder', 'days': 1, 'price_per_day': 80})]"/>
+    </record>
+
+    <record id="order_demo_late_returned" model="tool.rental.order">
+        <field name="name">RENT/DEMO/0005</field>
+        <field name="partner_id" ref="partner_demo_company"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
+        <field name="planned_return_date" eval="(datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')"/>
+        <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_circular_saw'), 'description': 'Circular Saw', 'days': 1, 'price_per_day': 320})]"/>
+    </record>
+
+    <record id="order_demo_cancelled" model="tool.rental.order">
+        <field name="name">RENT/DEMO/0006</field>
+        <field name="partner_id" ref="partner_demo_individual"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
+        <field name="planned_return_date" eval="(datetime.now() + timedelta(days=3)).strftime('%Y-%m-%d')"/>
+        <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_rotary_hammer'), 'description': 'Rotary Hammer', 'days': 2, 'price_per_day': 450})]"/>
+    </record>
+
+    <record id="order_demo_overdue" model="tool.rental.order">
+        <field name="name">RENT/DEMO/0007</field>
+        <field name="partner_id" ref="partner_demo_company"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="date_issue" eval="(datetime.now() - timedelta(days=5)).strftime('%Y-%m-%d')"/>
+        <field name="planned_return_date" eval="(datetime.now() - timedelta(days=2)).strftime('%Y-%m-%d')"/>
+        <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_air_compressor'), 'description': 'Air Compressor', 'days': 3, 'price_per_day': 600})]"/>
     </record>
 </odoo>
