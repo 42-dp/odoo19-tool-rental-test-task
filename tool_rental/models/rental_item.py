@@ -26,20 +26,30 @@ class ToolRentalItem(models.Model):
 
     @api.depends("rental_line_ids.order_id.state")
     def _compute_available(self):
-        rental_lines = self.env["tool.rental.order.line"].sudo()
+        grouped_items = self.env["tool.rental.order.line"].sudo()._read_group(
+            [
+                ("item_id", "in", self.ids),
+                ("order_id.state", "in", ("rented", "paid")),
+                ("line_type", "=", "tool"),
+            ],
+            ["item_id"],
+            ["__count"],
+        )
+        occupied_ids = {item.id for item, _count in grouped_items if item}
         for item in self:
-            item.available = not rental_lines.search_count(
-                [("item_id", "=", item.id), ("order_id.state", "in", ("rented", "paid"))]
-            )
+            item.available = item.id not in occupied_ids
 
     def _search_available(self, operator, value):
         if operator not in ("=", "!="):
             return []
         want_available = bool(value) if operator == "=" else not bool(value)
-        occupied = self.env["tool.rental.order.line"].sudo().search(
-            [("order_id.state", "in", ("rented", "paid"))]
-        ).mapped("item_id").ids
-        domain = [("id", "not in" if want_available else "in", occupied)]
+        occupied = self.env["tool.rental.order.line"].sudo()._read_group(
+            [("order_id.state", "in", ("rented", "paid")), ("line_type", "=", "tool")],
+            ["item_id"],
+            [],
+        )
+        occupied_ids = [item.id for item, in occupied if item]
+        domain = [("id", "not in" if want_available else "in", occupied_ids)]
         return domain
 
     @api.constrains("currency_id")
