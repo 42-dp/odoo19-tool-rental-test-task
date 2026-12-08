@@ -3,7 +3,7 @@ import hmac
 import json
 from decimal import Decimal, InvalidOperation
 
-from odoo import http
+from odoo import _, http
 from odoo.http import request
 
 
@@ -87,5 +87,5 @@ class ToolRentalPaymentWebhook(http.Controller):
                 return respond(200, "duplicate")
             raise
         order.with_context(tool_rental_verified_payment=True).write({"state": "paid"})
-        order.message_post(body="Payment received via webhook (transaction %s)." % transaction_id)
+        order.message_post(body=_("Payment received via webhook (transaction %s).") % transaction_id)
         return respond(200, "paid")

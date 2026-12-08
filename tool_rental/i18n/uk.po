@@ -1,0 +1,281 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"PO-Revision-Date: 2026-12-08 17:00+0200\n"
+"Last-Translator: Danylo Palianychka <palianychka.danylo@gmail.com>\n"
+"Language-Team: Ukrainian\n"
+"Language: uk_UA\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Tool Rental"
+msgstr "Прокат інструменту"
+
+msgid "Rental Tool"
+msgstr "Інструмент для прокату"
+
+msgid "Tool Rental Contract"
+msgstr "Договір прокату інструменту"
+
+msgid "Tool Rental Contract Line"
+msgstr "Рядок договору прокату"
+
+msgid "Processed Rental Payment"
+msgstr "Оброблений платіж за прокат"
+
+msgid "Payment Webhook Request Log"
+msgstr "Журнал запитів вебхука оплати"
+
+msgid "Name"
+msgstr "Назва"
+
+msgid "Inventory Number"
+msgstr "Інвентарний номер"
+
+msgid "Daily Rate"
+msgstr "Денна ставка"
+
+msgid "Currency"
+msgstr "Валюта"
+
+msgid "Active"
+msgstr "Активний"
+
+msgid "Available"
+msgstr "Доступний"
+
+msgid "Rental Lines"
+msgstr "Рядки прокату"
+
+msgid "Rental History"
+msgstr "Історія прокату"
+
+msgid "Rental Contracts"
+msgstr "Договори прокату"
+
+msgid "Customer"
+msgstr "Клієнт"
+
+msgid "Responsible"
+msgstr "Відповідальний"
+
+msgid "Date Issue"
+msgstr "Дата видачі"
+
+msgid "Planned Return Date"
+msgstr "Планова дата повернення"
+
+msgid "Actual Return Date"
+msgstr "Фактична дата повернення"
+
+msgid "Amount Total"
+msgstr "Загальна сума"
+
+msgid "Overdue"
+msgstr "Прострочено"
+
+msgid "My Rentals"
+msgstr "Мої прокати"
+
+msgid "Group By"
+msgstr "Групувати за"
+
+msgid "Draft"
+msgstr "Чернетка"
+
+msgid "Rented"
+msgstr "Видано"
+
+msgid "Paid"
+msgstr "Оплачено"
+
+msgid "Returned"
+msgstr "Повернуто"
+
+msgid "Cancelled"
+msgstr "Скасовано"
+
+msgid "Tool"
+msgstr "Інструмент"
+
+msgid "Late penalty"
+msgstr "Штраф за прострочення"
+
+msgid "Description"
+msgstr "Опис"
+
+msgid "Days"
+msgstr "Днів"
+
+msgid "Price Per Day"
+msgstr "Ціна за день"
+
+msgid "Subtotal"
+msgstr "Сума рядка"
+
+msgid "Tools"
+msgstr "Інструменти"
+
+msgid "Contracts"
+msgstr "Договори"
+
+msgid "Rental User"
+msgstr "Користувач прокату"
+
+msgid "Rental Manager"
+msgstr "Менеджер прокату"
+
+msgid "Rental users: own contracts"
+msgstr "Користувачі прокату: власні договори"
+
+msgid "Rental users: own contract lines"
+msgstr "Користувачі прокату: рядки власних договорів"
+
+msgid "Issue"
+msgstr "Видати"
+
+msgid "Return"
+msgstr "Повернути"
+
+msgid "Cancel"
+msgstr "Скасувати"
+
+msgid "Return Rental"
+msgstr "Повернення прокату"
+
+msgid "Confirm Return"
+msgstr "Підтвердити повернення"
+
+msgid "Discard"
+msgstr "Відхилити"
+
+msgid "Overdue Days"
+msgstr "Днів прострочення"
+
+msgid "Rental is overdue"
+msgstr "Прокат прострочено"
+
+msgid "Contract %s was due on %s."
+msgstr "Договір %s потрібно було повернути до %s."
+
+msgid "Late return fee: %(tool)s"
+msgstr "Штраф за запізнення: %(tool)s"
+
+msgid "Planned return date cannot be before issue date."
+msgstr "Планова дата повернення не може бути раніше дати видачі."
+
+msgid "Rental contracts must be created in draft state."
+msgstr "Договори прокату потрібно створювати у статусі чернетки."
+
+msgid "Rental lines can be changed only in draft contracts."
+msgstr "Рядки прокату можна змінювати лише в договорах-чернетках."
+
+msgid "Invalid rental status transition: %(old)s → %(new)s"
+msgstr "Недопустимий перехід статусу прокату: %(old)s → %(new)s"
+
+msgid "Use the Issue action to rent tools."
+msgstr "Для видачі інструментів скористайтеся дією «Видати»."
+
+msgid "A contract can be marked paid only by a verified payment webhook."
+msgstr "Договір можна позначити оплаченим лише після перевіреного вебхука платежу."
+
+msgid "Use the Return wizard to complete a return."
+msgstr "Для оформлення повернення скористайтеся майстром повернення."
+
+msgid "Only rental managers can cancel contracts."
+msgstr "Скасовувати договори можуть лише менеджери прокату."
+
+msgid "Only draft contracts can be issued."
+msgstr "Видати можна лише договори-чернетки."
+
+msgid "Add at least one tool before issuing the contract."
+msgstr "Додайте щонайменше один інструмент перед видачею договору."
+
+msgid "The same tool cannot be issued by two selected contracts."
+msgstr "Один інструмент не можна видати за двома вибраними договорами."
+
+msgid "These tools are already rented: %s"
+msgstr "Ці інструменти вже видані: %s"
+
+msgid "Only paid contracts can be returned."
+msgstr "Повернути можна лише оплачені договори."
+
+msgid "Only draft or rented contracts can be cancelled."
+msgstr "Скасувати можна лише договори-чернетки або видані договори."
+
+msgid "Rental lines can be added only to draft contracts."
+msgstr "Додавати рядки можна лише до договорів-чернеток."
+
+msgid "Rental lines can be deleted only from draft contracts."
+msgstr "Видаляти рядки можна лише з договорів-чернеток."
+
+msgid "Days must be positive and rate cannot be negative."
+msgstr "Кількість днів має бути додатною, а ставка — невід’ємною."
+
+msgid "A tool line must select an item."
+msgstr "У рядку інструменту потрібно вибрати інструмент."
+
+msgid "A penalty line cannot reference an item."
+msgstr "Рядок штрафу не може посилатися на інструмент."
+
+msgid "A tool can appear only once on a rental contract."
+msgstr "Інструмент може бути вказаний у договорі лише один раз."
+
+msgid "Actual return date cannot be before issue date."
+msgstr "Фактична дата повернення не може бути раніше дати видачі."
+
+msgid "Payment Webhook"
+msgstr "Вебхук оплати"
+
+msgid "Webhook Secret"
+msgstr "Секрет вебхука"
+
+msgid "HMAC-SHA256 secret shared with the payment service."
+msgstr "Секрет HMAC-SHA256, спільний із платіжним сервісом."
+
+msgid "Payment Configuration"
+msgstr "Налаштування оплати"
+
+msgid "Rentals"
+msgstr "Прокати"
+
+msgid "Delivery Act"
+msgstr "Акт видачі"
+
+msgid "Tool Delivery Act"
+msgstr "Акт видачі інструменту"
+
+msgid "Contract:"
+msgstr "Договір:"
+
+msgid "Status:"
+msgstr "Статус:"
+
+msgid "Customer:"
+msgstr "Клієнт:"
+
+msgid "Responsible:"
+msgstr "Відповідальний:"
+
+msgid "Issue Date:"
+msgstr "Дата видачі:"
+
+msgid "Planned Return:"
+msgstr "Планове повернення:"
+
+msgid "Line Total"
+msgstr "Сума рядка"
+
+msgid "Total"
+msgstr "Разом"
+
+msgid "Customer signature: ____________________"
+msgstr "Підпис клієнта: ____________________"
+
+msgid "Issued by: ____________________"
+msgstr "Видав: ____________________"
+
+msgid "Payment received via webhook (transaction %s)."
+msgstr "Платіж отримано через вебхук (транзакція %s)."

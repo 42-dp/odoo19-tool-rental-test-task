@@ -76,7 +76,7 @@
 
 - CI в GitHub Actions, що запускає `make test` на push.
 - [x] PDF QWeb-звіт «Акт видачі».
-- Український переклад `uk.po`.
+- [x] Український переклад `uk.po`.
 - Pre-commit lint hooks (`ruff` або `pylint-odoo`).
 
 ## Поточний стан
@@ -88,4 +88,4 @@
 - [x] Docker Compose, nginx, Makefile та інструкції.
 - [x] `make test`: 7 тестів пройшли без помилок.
 - [x] CI GitHub Actions запускає повний стек і `make test` на push та pull request.
-- [ ] Бонуси: переклад, lint hooks.
+- [ ] Бонус: lint hooks.
