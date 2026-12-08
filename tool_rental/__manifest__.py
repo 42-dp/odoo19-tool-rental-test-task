@@ -12,6 +12,7 @@
         "data/ir_cron.xml",
         "views/tool_rental_item_views.xml",
         "views/tool_rental_order_views.xml",
+        "report/tool_rental_report.xml",
         "views/tool_rental_menus.xml",
         "views/res_partner_views.xml",
         "wizard/tool_rental_return_wizard_views.xml",

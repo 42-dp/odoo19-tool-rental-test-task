@@ -37,6 +37,16 @@ class TestToolRental(TransactionCase):
         order = self._make_order("total")
         self.assertEqual(order.amount_total, 20)
 
+    def test_delivery_act_report_template_is_ready(self):
+        order = self._make_order("report")
+        action = self.env.ref("tool_rental.action_report_tool_rental_delivery")
+        self.assertEqual(action.report_type, "qweb-pdf")
+        html, _content_type = self.env["ir.actions.report"]._render_qweb_html(
+            action.report_name, [order.id]
+        )
+        html_text = html.decode() if isinstance(html, bytes) else html
+        self.assertIn("Tool Delivery Act", html_text)
+
     def test_admin_is_rental_manager_by_default(self):
         admin = self.env.ref("base.user_admin")
         self.assertTrue(admin.has_group("tool_rental.group_tool_rental_manager"))

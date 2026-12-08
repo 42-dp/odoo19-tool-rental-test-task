@@ -75,7 +75,7 @@
 ## Додаткові бонуси
 
 - CI в GitHub Actions, що запускає `make test` на push.
-- PDF QWeb-звіт «Акт видачі».
+- [x] PDF QWeb-звіт «Акт видачі».
 - Український переклад `uk.po`.
 - Pre-commit lint hooks (`ruff` або `pylint-odoo`).
 
@@ -86,6 +86,6 @@
 - [x] Повернення зі штрафом, smart button контакту, щоденний cron.
 - [x] Представлення, доступи (включно з початковою роллю адміністратора), вебхук, логування та ідемпотентність.
 - [x] Docker Compose, nginx, Makefile та інструкції.
-- [x] `make test`: 6 тестів пройшли без помилок.
+- [x] `make test`: 7 тестів пройшли без помилок.
 - [x] CI GitHub Actions запускає повний стек і `make test` на push та pull request.
-- [ ] Бонуси: PDF-звіт, переклад, lint hooks.
+- [ ] Бонуси: переклад, lint hooks.

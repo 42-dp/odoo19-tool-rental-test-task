@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_tool_rental_delivery" model="ir.actions.report">
+        <field name="name">Delivery Act</field>
+        <field name="model">tool.rental.order</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">tool_rental.report_tool_rental_delivery_document</field>
+        <field name="report_file">tool_rental.report_tool_rental_delivery_document</field>
+        <field name="binding_model_id" ref="model_tool_rental_order"/>
+        <field name="binding_type">report</field>
+        <field name="print_report_name">'Delivery Act - %s' % (object.name)</field>
+    </record>
+
+    <template id="report_tool_rental_delivery_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>Tool Delivery Act</h2>
+                        <div class="row mt-3 mb-3">
+                            <div class="col-6">
+                                <strong>Contract:</strong>
+                                <span t-field="o.name"/>
+                            </div>
+                            <div class="col-6">
+                                <strong>Status:</strong>
+                                <span t-field="o.state"/>
+                            </div>
+                            <div class="col-6">
+                                <strong>Customer:</strong>
+                                <span t-field="o.partner_id"/>
+                            </div>
+                            <div class="col-6">
+                                <strong>Responsible:</strong>
+                                <span t-field="o.user_id"/>
+                            </div>
+                            <div class="col-6">
+                                <strong>Issue Date:</strong>
+                                <span t-field="o.date_issue"/>
+                            </div>
+                            <div class="col-6">
+                                <strong>Planned Return:</strong>
+                                <span t-field="o.planned_return_date"/>
+                            </div>
+                        </div>
+
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Description</th>
+                                    <th class="text-end">Days</th>
+                                    <th class="text-end">Daily Rate</th>
+                                    <th class="text-end">Line Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="o.line_ids" t-as="line">
+                                    <td><span t-field="line.description"/></td>
+                                    <td class="text-end"><span t-field="line.days"/></td>
+                                    <td class="text-end"><span t-field="line.price_per_day"/></td>
+                                    <td class="text-end"><span t-field="line.subtotal"/></td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="3" class="text-end"><strong>Total</strong></td>
+                                    <td class="text-end"><strong t-field="o.amount_total"/></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+
+                        <div class="row mt-5">
+                            <div class="col-6">Customer signature: ____________________</div>
+                            <div class="col-6">Issued by: ____________________</div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>
