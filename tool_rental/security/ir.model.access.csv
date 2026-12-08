@@ -7,5 +7,5 @@ access_tool_rental_item_manager,tool.rental.item manager,model_tool_rental_item,
 access_tool_rental_order_manager,tool.rental.order manager,model_tool_rental_order,tool_rental.group_tool_rental_manager,1,1,1,1
 access_tool_rental_order_line_manager,tool.rental.order.line manager,model_tool_rental_order_line,tool_rental.group_tool_rental_manager,1,1,1,1
 access_tool_rental_return_wizard_manager,tool.rental.return.wizard manager,model_tool_rental_return_wizard,tool_rental.group_tool_rental_manager,1,1,1,1
-access_tool_rental_payment_manager,tool.rental.payment manager,model_tool_rental_payment,tool_rental.group_tool_rental_manager,1,1,1,1
-access_tool_rental_webhook_log_manager,tool.rental.webhook.log manager,model_tool_rental_webhook_log,tool_rental.group_tool_rental_manager,1,1,1,1
+access_tool_rental_payment_manager,tool.rental.payment manager,model_tool_rental_payment,tool_rental.group_tool_rental_manager,1,0,0,0
+access_tool_rental_webhook_log_manager,tool.rental.webhook.log manager,model_tool_rental_webhook_log,tool_rental.group_tool_rental_manager,1,0,0,0
