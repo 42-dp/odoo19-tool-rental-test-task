@@ -58,6 +58,53 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(UserError):
             second.action_rent()
 
+    def test_cron_handles_already_overdue_orders_once_and_closes_on_finish(self):
+        today = fields.Date.today()
+        overdue_order = self.env["tool.rental.order"].create({
+            "partner_id": self.partner.id,
+            "date_issue": today - timedelta(days=4),
+            "planned_return_date": today - timedelta(days=1),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": self.item.id, "description": self.item.name,
+                "days": 3, "price_per_day": 10,
+            })],
+        })
+        overdue_order.action_rent()
+        self.assertTrue(overdue_order.is_overdue)
+        overdue_order._cron_mark_overdue()
+        overdue_order._cron_mark_overdue()
+        overdue_activities = overdue_order.activity_ids.filtered(
+            lambda activity: activity.summary == "Rental is overdue"
+        )
+        self.assertEqual(len(overdue_activities), 1)
+
+        overdue_order.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
+        wizard = self.env["tool.rental.return.wizard"].create({
+            "order_id": overdue_order.id,
+            "actual_return_date": today,
+        })
+        wizard.action_apply()
+        self.assertFalse(overdue_order.activity_ids.filtered(
+            lambda activity: activity.summary == "Rental is overdue"
+        ))
+
+        cancelled_order = self.env["tool.rental.order"].create({
+            "partner_id": self.partner.id,
+            "user_id": self.env.ref("base.user_admin").id,
+            "date_issue": today - timedelta(days=4),
+            "planned_return_date": today - timedelta(days=1),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": self.item.id, "description": self.item.name,
+                "days": 3, "price_per_day": 10,
+            })],
+        })
+        cancelled_order.action_rent()
+        cancelled_order._cron_mark_overdue()
+        cancelled_order.with_user(self.env.ref("base.user_admin")).action_cancel()
+        self.assertFalse(cancelled_order.activity_ids.filtered(
+            lambda activity: activity.summary == "Rental is overdue"
+        ))
+
     def test_different_users_cannot_issue_same_tool(self):
         user_group = self.env.ref("tool_rental.group_tool_rental_user")
         user_one = self.env["res.users"].create({

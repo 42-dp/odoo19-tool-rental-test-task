@@ -104,7 +104,21 @@ class ToolRentalOrder(models.Model):
                     self.env.su and self.env.context.get("tool_rental_manager_cancel")
                 ):
                     raise UserError(_("Only rental managers can cancel contracts."))
-        return super().write(vals)
+        result = super().write(vals)
+        if target_state in ("returned", "cancelled"):
+            feedback = _("Rental returned.") if target_state == "returned" else _("Rental cancelled.")
+            self._close_overdue_activities(feedback)
+        return result
+
+    def _close_overdue_activities(self, feedback):
+        todo_type = self.env.ref("mail.mail_activity_data_todo")
+        for order in self:
+            overdue_activities = order.sudo().activity_ids.filtered(
+                lambda activity: activity.activity_type_id == todo_type
+                and activity.summary == "Rental is overdue"
+            )
+            if overdue_activities:
+                overdue_activities.action_feedback(feedback=feedback)
 
     @api.depends("line_ids.subtotal")
     def _compute_amount_total(self):
@@ -184,18 +198,23 @@ class ToolRentalOrder(models.Model):
     @api.model
     def _cron_mark_overdue(self):
         today = fields.Date.context_today(self)
-        orders = self.search([
+        orders = self.sudo().search([
             ("state", "in", ("rented", "paid")), ("planned_return_date", "<", today),
-            ("is_overdue", "=", False),
         ])
-        orders.sudo().with_context(tool_rental_overdue_cron=True).write({"is_overdue": True})
+        orders.with_context(tool_rental_overdue_cron=True).write({"is_overdue": True})
+        todo_type = self.env.ref("mail.mail_activity_data_todo")
         for order in orders:
-            order.activity_schedule(
-                "mail.mail_activity_data_todo",
-                user_id=order.user_id.id,
-                summary=_("Rental is overdue"),
-                note=_("Contract %s was due on %s.", order.name, order.planned_return_date),
+            existing_activity = order.activity_ids.filtered(
+                lambda activity: activity.activity_type_id == todo_type
+                and activity.summary == "Rental is overdue"
             )
+            if not existing_activity:
+                order.activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    user_id=order.user_id.id,
+                    summary=_("Rental is overdue"),
+                    note=_("Contract %s was due on %s.", order.name, order.planned_return_date),
+                )
         return True
 
 

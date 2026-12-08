@@ -241,6 +241,12 @@ msgstr "Статус прострочення оновлюється плану�
 msgid "Contract details cannot be changed after issue."
 msgstr "Після видачі змінювати дані договору не можна."
 
+msgid "Rental returned."
+msgstr "Прокат повернуто."
+
+msgid "Rental cancelled."
+msgstr "Прокат скасовано."
+
 msgid "Payment Webhook"
 msgstr "Вебхук оплати"
 
