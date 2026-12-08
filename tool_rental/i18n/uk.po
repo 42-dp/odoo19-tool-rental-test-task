@@ -157,6 +157,9 @@ msgstr "Днів прострочення"
 msgid "Rental is overdue"
 msgstr "Прокат прострочено"
 
+msgid "Overdue Rental"
+msgstr "Прострочений прокат"
+
 msgid "Contract %s was due on %s."
 msgstr "Договір %s потрібно було повернути до %s."
 

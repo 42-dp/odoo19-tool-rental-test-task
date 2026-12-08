@@ -72,11 +72,16 @@ class TestToolRental(TransactionCase):
         overdue_order.action_rent()
         self.assertTrue(overdue_order.is_overdue)
         overdue_order._cron_mark_overdue()
-        overdue_order._cron_mark_overdue()
+        overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
         overdue_activities = overdue_order.activity_ids.filtered(
-            lambda activity: activity.summary == "Rental is overdue"
+            lambda activity: activity.activity_type_id == overdue_type
         )
         self.assertEqual(len(overdue_activities), 1)
+        overdue_activities.sudo().write({"summary": "Прокат прострочено"})
+        overdue_order.with_context(lang="uk_UA")._cron_mark_overdue()
+        self.assertEqual(len(overdue_order.activity_ids.filtered(
+            lambda activity: activity.activity_type_id == overdue_type
+        )), 1)
 
         overdue_order.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
         wizard = self.env["tool.rental.return.wizard"].create({
@@ -85,7 +90,7 @@ class TestToolRental(TransactionCase):
         })
         wizard.action_apply()
         self.assertFalse(overdue_order.activity_ids.filtered(
-            lambda activity: activity.summary == "Rental is overdue"
+            lambda activity: activity.activity_type_id == overdue_type
         ))
 
         cancelled_order = self.env["tool.rental.order"].create({
@@ -102,7 +107,7 @@ class TestToolRental(TransactionCase):
         cancelled_order._cron_mark_overdue()
         cancelled_order.with_user(self.env.ref("base.user_admin")).action_cancel()
         self.assertFalse(cancelled_order.activity_ids.filtered(
-            lambda activity: activity.summary == "Rental is overdue"
+            lambda activity: activity.activity_type_id == overdue_type
         ))
 
     def test_different_users_cannot_issue_same_tool(self):

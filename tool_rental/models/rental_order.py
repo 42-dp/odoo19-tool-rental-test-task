@@ -111,11 +111,10 @@ class ToolRentalOrder(models.Model):
         return result
 
     def _close_overdue_activities(self, feedback):
-        todo_type = self.env.ref("mail.mail_activity_data_todo")
+        overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
         for order in self:
             overdue_activities = order.sudo().activity_ids.filtered(
-                lambda activity: activity.activity_type_id == todo_type
-                and activity.summary == "Rental is overdue"
+                lambda activity: activity.activity_type_id == overdue_type
             )
             if overdue_activities:
                 overdue_activities.action_feedback(feedback=feedback)
@@ -216,17 +215,15 @@ class ToolRentalOrder(models.Model):
             ("state", "in", ("rented", "paid")), ("planned_return_date", "<", today),
         ])
         orders.with_context(tool_rental_overdue_cron=True).write({"is_overdue": True})
-        todo_type = self.env.ref("mail.mail_activity_data_todo")
+        overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
         for order in orders:
             existing_activity = order.activity_ids.filtered(
-                lambda activity: activity.activity_type_id == todo_type
-                and activity.summary == "Rental is overdue"
+                lambda activity: activity.activity_type_id == overdue_type
             )
             if not existing_activity:
                 order.activity_schedule(
-                    "mail.mail_activity_data_todo",
+                    "tool_rental.mail_activity_type_overdue_rental",
                     user_id=order.user_id.id,
-                    summary=_("Rental is overdue"),
                     note=_("Contract %s was due on %s.", order.name, order.planned_return_date),
                 )
         return True

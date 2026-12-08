@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="mail_activity_type_overdue_rental" model="mail.activity.type">
+        <field name="name">Overdue Rental</field>
+        <field name="summary">Rental is overdue</field>
+        <field name="res_model">tool.rental.order</field>
+        <field name="icon">fa-clock-o</field>
+        <field name="decoration_type">danger</field>
+    </record>
+</odoo>

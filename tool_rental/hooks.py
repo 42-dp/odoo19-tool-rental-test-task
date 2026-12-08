@@ -61,10 +61,13 @@ def post_init_hook(env):
     overdue = demo_record("order_demo_overdue")
     if overdue:
         issue(overdue)
-        if overdue.state in ("rented", "paid") and overdue.is_overdue and not overdue.activity_ids:
+        overdue_type = env.ref("tool_rental.mail_activity_type_overdue_rental")
+        overdue_activities = overdue.activity_ids.filtered(
+            lambda activity: activity.activity_type_id == overdue_type
+        )
+        if overdue.state in ("rented", "paid") and overdue.is_overdue and not overdue_activities:
             overdue.activity_schedule(
-                "mail.mail_activity_data_todo",
+                "tool_rental.mail_activity_type_overdue_rental",
                 user_id=overdue.user_id.id,
-                summary="Rental is overdue",
                 note="Contract %s was due on %s." % (overdue.name, overdue.planned_return_date),
             )
