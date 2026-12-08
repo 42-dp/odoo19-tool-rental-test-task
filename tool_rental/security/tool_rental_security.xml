@@ -18,6 +18,7 @@
         <field name="name">Rental Manager</field>
         <field name="privilege_id" ref="privilege_tool_rental"/>
         <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="user_ids" eval="[(4, ref('base.user_admin'))]"/>
     </record>
     <record id="rule_tool_rental_order_user_own" model="ir.rule">
         <field name="name">Rental users: own contracts</field>

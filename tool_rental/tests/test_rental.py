@@ -37,6 +37,10 @@ class TestToolRental(TransactionCase):
         order = self._make_order("total")
         self.assertEqual(order.amount_total, 20)
 
+    def test_admin_is_rental_manager_by_default(self):
+        admin = self.env.ref("base.user_admin")
+        self.assertTrue(admin.has_group("tool_rental.group_tool_rental_manager"))
+
     def test_tool_cannot_be_issued_twice(self):
         first = self._make_order("first")
         second = self._make_order("second")
