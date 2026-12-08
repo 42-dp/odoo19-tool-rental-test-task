@@ -17,6 +17,7 @@
         "wizard/tool_rental_return_wizard_views.xml",
         "views/res_config_settings_views.xml",
     ],
+    "demo": ["demo/tool_rental_demo.xml"],
     "application": True,
     "installable": True,
 }

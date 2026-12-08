@@ -24,4 +24,8 @@ target = Path("/tmp/odoo.conf")
 target.write_text(source)
 target.chmod(0o600)
 '
-exec /entrypoint.sh odoo --config=/tmp/odoo.conf "$@"
+if [ "${INSTALL_DEMO_DATA:-false}" = "true" ]; then
+    exec /entrypoint.sh odoo --config=/tmp/odoo.conf --with-demo "$@"
+else
+    exec /entrypoint.sh odoo --config=/tmp/odoo.conf --without-demo "$@"
+fi

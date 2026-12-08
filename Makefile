@@ -14,4 +14,4 @@ test:
 	docker compose up -d db; \
 	cleanup() { rc=$$?; docker compose exec -T db sh -c 'dropdb --if-exists -U "$$POSTGRES_USER" tool_rental_test' || true; exit $$rc; }; \
 	trap cleanup EXIT; \
-	docker compose run --rm odoo --database=tool_rental_test --db-filter='^tool_rental_test$$' --init=tool_rental --test-enable --test-tags=/tool_rental --stop-after-init --without-demo --workers=0
+	docker compose run --rm -e INSTALL_DEMO_DATA=false odoo --database=tool_rental_test --db-filter='^tool_rental_test$$' --init=tool_rental --test-enable --test-tags=/tool_rental --stop-after-init --workers=0
