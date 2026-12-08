@@ -37,6 +37,15 @@ class TestToolRental(TransactionCase):
         order = self._make_order("total")
         self.assertEqual(order.amount_total, 20)
 
+    def test_partner_rental_smart_button_count_and_domain(self):
+        first = self._make_order("partner-button-one")
+        self._make_order("partner-button-two")
+        self.assertEqual(self.partner.rental_order_count, 2)
+        action = self.partner.action_view_rental_orders()
+        self.assertEqual(action["domain"], [("partner_id", "=", self.partner.id)])
+        self.assertEqual(action["context"]["default_partner_id"], self.partner.id)
+        self.assertIn(first, self.partner.rental_order_ids)
+
     def test_delivery_act_report_template_is_ready(self):
         order = self._make_order("report")
         action = self.env.ref("tool_rental.action_report_tool_rental_delivery")
@@ -71,13 +80,18 @@ class TestToolRental(TransactionCase):
         })
         overdue_order.action_rent()
         self.assertTrue(overdue_order.is_overdue)
+        legacy_activity = overdue_order.activity_schedule(
+            "mail.mail_activity_data_todo",
+            user_id=overdue_order.user_id.id,
+            summary="Прокат прострочено",
+        )
         overdue_order._cron_mark_overdue()
         overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
         overdue_activities = overdue_order.activity_ids.filtered(
             lambda activity: activity.activity_type_id == overdue_type
         )
         self.assertEqual(len(overdue_activities), 1)
-        overdue_activities.sudo().write({"summary": "Прокат прострочено"})
+        self.assertEqual(overdue_activities, legacy_activity)
         overdue_order.with_context(lang="uk_UA")._cron_mark_overdue()
         self.assertEqual(len(overdue_order.activity_ids.filtered(
             lambda activity: activity.activity_type_id == overdue_type

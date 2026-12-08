@@ -111,6 +111,7 @@ class ToolRentalOrder(models.Model):
         return result
 
     def _close_overdue_activities(self, feedback):
+        self._migrate_legacy_overdue_activities()
         overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
         for order in self:
             overdue_activities = order.sudo().activity_ids.filtered(
@@ -118,6 +119,29 @@ class ToolRentalOrder(models.Model):
             )
             if overdue_activities:
                 overdue_activities.action_feedback(feedback=feedback)
+
+    def _migrate_legacy_overdue_activities(self):
+        """Convert pre-custom-type overdue todos once, recognizing legacy translations."""
+        if not self:
+            return
+        generic_todo = self.env.ref("mail.mail_activity_data_todo")
+        overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
+        activities = self.env["mail.activity"].sudo().search([
+            ("res_model", "=", self._name),
+            ("res_id", "in", self.ids),
+            ("activity_type_id", "=", generic_todo.id),
+        ])
+        legacy_summaries = {
+            "Rental is overdue",
+            "Прокат прострочено",
+        }
+        for activity in activities:
+            localized_summaries = {
+                activity.with_context(lang=lang).summary
+                for lang in ("en_US", "uk_UA")
+            }
+            if localized_summaries.intersection(legacy_summaries):
+                activity.write({"activity_type_id": overdue_type.id})
 
     @api.depends("line_ids.subtotal")
     def _compute_amount_total(self):
@@ -215,6 +239,7 @@ class ToolRentalOrder(models.Model):
             ("state", "in", ("rented", "paid")), ("planned_return_date", "<", today),
         ])
         orders.with_context(tool_rental_overdue_cron=True).write({"is_overdue": True})
+        orders._migrate_legacy_overdue_activities()
         overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
         for order in orders:
             existing_activity = order.activity_ids.filtered(
