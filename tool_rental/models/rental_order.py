@@ -141,7 +141,7 @@ class ToolRentalOrder(models.Model):
             if order.date_issue and order.actual_return_date and order.actual_return_date < order.date_issue:
                 raise ValidationError(_("Actual return date cannot be before issue date."))
 
-    @api.constrains("currency_id", "line_ids.item_id.currency_id")
+    @api.constrains("currency_id", "line_ids")
     def _check_item_currency(self):
         for order in self:
             mismatched = order.line_ids.filtered(

@@ -1,4 +1,5 @@
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class ToolRentalItem(models.Model):
@@ -40,4 +41,15 @@ class ToolRentalItem(models.Model):
         ).mapped("item_id").ids
         domain = [("id", "not in" if want_available else "in", occupied)]
         return domain
+
+    @api.constrains("currency_id")
+    def _check_currency_not_changed_incompatible_with_history(self):
+        for item in self:
+            mismatched_lines = item.rental_line_ids.filtered(
+                lambda line: line.order_id.currency_id != item.currency_id
+            )
+            if mismatched_lines:
+                raise ValidationError(_(
+                    "Tool currency cannot be changed because existing rental contracts use another currency."
+                ))
 
