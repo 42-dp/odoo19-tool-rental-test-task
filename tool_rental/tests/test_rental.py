@@ -128,6 +128,43 @@ class TestToolRental(TransactionCase):
         self.assertEqual(order.amount_total, 20)
         self.assertEqual(order.state, "paid")
 
+    def test_paid_contract_business_fields_are_immutable(self):
+        user = self.env["res.users"].create({
+            "name": "Immutable Contract User", "login": "immutable_contract_user",
+        })
+        self.env.ref("tool_rental.group_tool_rental_user").write({
+            "user_ids": [(4, user.id)],
+        })
+        replacement_partner = self.env["res.partner"].create({"name": "Replacement Customer"})
+        order = self.env["tool.rental.order"].with_user(user).create({
+            "partner_id": self.partner.id,
+            "user_id": user.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": self.item.id, "description": self.item.name,
+                "days": 2, "price_per_day": 10,
+            })],
+        })
+        order.action_rent()
+        order.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
+        today = fields.Date.today()
+        attempted_changes = [
+            {"name": "RENT/CHANGED"},
+            {"partner_id": replacement_partner.id},
+            {"user_id": self.env.user.id},
+            {"date_issue": today - timedelta(days=1)},
+            {"planned_return_date": today + timedelta(days=5)},
+            {"currency_id": self.env.ref("base.USD").id},
+            {"actual_return_date": today},
+        ]
+        for values in attempted_changes:
+            with self.subTest(values=values), self.assertRaises(UserError):
+                order.with_user(user).with_context(tool_rental_return_wizard=True).write(values)
+        self.assertEqual(order.state, "paid")
+        self.assertEqual(order.partner_id, self.partner)
+        self.assertEqual(order.amount_total, 20)
+
     def test_return_wizard_adds_late_penalty(self):
         order = self._make_order("late", days=2)
         order.action_rent()

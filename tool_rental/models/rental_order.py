@@ -40,20 +40,41 @@ class ToolRentalOrder(models.Model):
         for vals in vals_list:
             if vals.get("state", "draft") != "draft":
                 raise UserError(_("Rental contracts must be created in draft state."))
+            if vals.get("actual_return_date"):
+                raise UserError(_("Actual return date can only be set by the Return wizard."))
             if vals.get("name", "New") == "New":
                 vals["name"] = self.env["ir.sequence"].next_by_code("tool.rental.order") or "New"
         return super().create(vals_list)
 
     def write(self, vals):
+        if "name" in vals and any(order.name != vals["name"] for order in self):
+            raise UserError(_("Rental contract number cannot be changed."))
+        if "amount_total" in vals:
+            raise UserError(_("Contract total is computed from its lines."))
+        if "is_overdue" in vals and not (
+            self.env.su and self.env.context.get("tool_rental_overdue_cron")
+        ):
+            raise UserError(_("Overdue status is managed by the scheduled action."))
+        if "actual_return_date" in vals and not (
+            self.env.su
+            and self.env.context.get("tool_rental_return_wizard")
+            and set(vals).issubset({"actual_return_date", "state"})
+            and all(order.state == "paid" for order in self)
+        ):
+            raise UserError(_("Actual return date can only be set by the Return wizard."))
+
+        protected_fields = {
+            "partner_id", "user_id", "date_issue", "planned_return_date", "currency_id",
+        }
+        if protected_fields.intersection(vals) and any(order.state != "draft" for order in self):
+            raise UserError(_("Contract details cannot be changed after issue."))
+
         if "line_ids" in vals:
             for order in self:
                 if order.state == "draft":
                     continue
-                if not (
-                    self.env.su
-                    and self.env.context.get("tool_rental_return_wizard")
-                    and order.state == "paid"
-                ):
+                if not (self.env.su and self.env.context.get("tool_rental_return_wizard")
+                        and order.state == "paid" and set(vals) == {"line_ids"}):
                     raise UserError(_("Rental lines can be changed only in draft contracts."))
         target_state = vals.get("state")
         if target_state:
@@ -98,11 +119,13 @@ class ToolRentalOrder(models.Model):
                 order.planned_return_date and order.planned_return_date < today
             )
 
-    @api.constrains("date_issue", "planned_return_date")
+    @api.constrains("date_issue", "planned_return_date", "actual_return_date")
     def _check_dates(self):
         for order in self:
             if order.date_issue and order.planned_return_date and order.planned_return_date < order.date_issue:
                 raise ValidationError(_("Planned return date cannot be before issue date."))
+            if order.date_issue and order.actual_return_date and order.actual_return_date < order.date_issue:
+                raise ValidationError(_("Actual return date cannot be before issue date."))
 
     def action_rent(self):
         for order in self:
@@ -165,7 +188,7 @@ class ToolRentalOrder(models.Model):
             ("state", "in", ("rented", "paid")), ("planned_return_date", "<", today),
             ("is_overdue", "=", False),
         ])
-        orders.write({"is_overdue": True})
+        orders.sudo().with_context(tool_rental_overdue_cron=True).write({"is_overdue": True})
         for order in orders:
             order.activity_schedule(
                 "mail.mail_activity_data_todo",

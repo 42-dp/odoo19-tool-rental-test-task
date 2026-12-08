@@ -226,6 +226,21 @@ msgstr "Інструмент може бути вказаний у догово�
 msgid "Actual return date cannot be before issue date."
 msgstr "Фактична дата повернення не може бути раніше дати видачі."
 
+msgid "Actual return date can only be set by the Return wizard."
+msgstr "Фактичну дату повернення може встановити лише майстер повернення."
+
+msgid "Rental contract number cannot be changed."
+msgstr "Номер договору прокату змінювати не можна."
+
+msgid "Contract total is computed from its lines."
+msgstr "Загальна сума договору обчислюється за його рядками."
+
+msgid "Overdue status is managed by the scheduled action."
+msgstr "Статус прострочення оновлюється планувальником."
+
+msgid "Contract details cannot be changed after issue."
+msgstr "Після видачі змінювати дані договору не можна."
+
 msgid "Payment Webhook"
 msgstr "Вебхук оплати"
 
