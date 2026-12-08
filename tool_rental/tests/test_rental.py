@@ -95,6 +95,39 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(UserError):
             order_two.action_rent()
 
+    def test_client_context_cannot_add_penalty_to_paid_contract(self):
+        user = self.env["res.users"].create({
+            "name": "Penalty Attack User", "login": "penalty_attack_user",
+        })
+        self.env.ref("tool_rental.group_tool_rental_user").write({
+            "user_ids": [(4, user.id)],
+        })
+        order = self.env["tool.rental.order"].with_user(user).create({
+            "partner_id": self.partner.id,
+            "user_id": user.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": self.item.id, "description": self.item.name,
+                "days": 2, "price_per_day": 10,
+            })],
+        })
+        order.action_rent()
+        order.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
+        malicious_order = order.with_context(tool_rental_return_wizard=True)
+        penalty_values = {
+            "line_type": "penalty", "description": "Injected penalty", "days": 1,
+            "price_per_day": 999,
+        }
+        with self.assertRaises(UserError):
+            malicious_order.write({"line_ids": [(0, 0, penalty_values)]})
+        with self.assertRaises(UserError):
+            self.env["tool.rental.order.line"].with_user(user).with_context(
+                tool_rental_return_wizard=True
+            ).create({"order_id": order.id, **penalty_values})
+        self.assertEqual(order.amount_total, 20)
+        self.assertEqual(order.state, "paid")
+
     def test_return_wizard_adds_late_penalty(self):
         order = self._make_order("late", days=2)
         order.action_rent()

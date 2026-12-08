@@ -27,7 +27,8 @@ class ToolRentalReturnWizard(models.TransientModel):
         if overdue_days:
             tool_lines = order.line_ids.filtered(lambda line: line.line_type == "tool" and line.item_id)
             for line in tool_lines:
-                order.with_context(tool_rental_return_wizard=True).write({"line_ids": [(0, 0, {
+                # Elevate only after validating the paid order and computing the per-tool penalty.
+                order.sudo().with_context(tool_rental_return_wizard=True).write({"line_ids": [(0, 0, {
                     "line_type": "penalty",
                     "description": _("Late return fee: %(tool)s", tool=line.item_id.name),
                     "days": overdue_days,

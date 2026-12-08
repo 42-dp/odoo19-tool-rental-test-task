@@ -49,7 +49,11 @@ class ToolRentalOrder(models.Model):
             for order in self:
                 if order.state == "draft":
                     continue
-                if not (self.env.context.get("tool_rental_return_wizard") and order.state == "paid"):
+                if not (
+                    self.env.su
+                    and self.env.context.get("tool_rental_return_wizard")
+                    and order.state == "paid"
+                ):
                     raise UserError(_("Rental lines can be changed only in draft contracts."))
         target_state = vals.get("state")
         if target_state:
@@ -194,6 +198,7 @@ class ToolRentalOrderLine(models.Model):
             if not (
                 order.state == "paid"
                 and vals.get("line_type") == "penalty"
+                and self.env.su
                 and self.env.context.get("tool_rental_return_wizard")
             ):
                 raise UserError(_("Rental lines can be added only to draft contracts."))
