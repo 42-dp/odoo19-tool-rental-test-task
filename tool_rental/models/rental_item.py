@@ -45,9 +45,11 @@ class ToolRentalItem(models.Model):
     @api.constrains("currency_id")
     def _check_currency_not_changed_incompatible_with_history(self):
         for item in self:
-            mismatched_lines = item.rental_line_ids.filtered(
-                lambda line: line.order_id.currency_id != item.currency_id
-            )
+            # Rental lines are restricted by record rules, so inspect the history globally.
+            mismatched_lines = self.env["tool.rental.order.line"].sudo().search([
+                ("item_id", "=", item.id),
+                ("order_id.currency_id", "!=", item.currency_id.id),
+            ])
             if mismatched_lines:
                 raise ValidationError(_(
                     "Tool currency cannot be changed because existing rental contracts use another currency."
