@@ -59,9 +59,12 @@ class TestToolRentalPaymentWebhook(HttpCase):
         return hmac.new(self.secret.encode(), self._payload(**overrides), hashlib.sha256).hexdigest()
 
     def _send(self, signature, **overrides):
+        return self._send_raw(self._payload(**overrides), signature)
+
+    def _send_raw(self, body, signature):
         return self.url_open(
             "/tool_rental/webhook/payment",
-            data=self._payload(**overrides),
+            data=body,
             headers={"Content-Type": "application/json", "X-Signature": signature},
             method="POST",
         )
@@ -116,3 +119,41 @@ class TestToolRentalPaymentWebhook(HttpCase):
         self.assertFalse(self.env["tool.rental.payment"].search([
             ("transaction_id", "=", long_transaction_id[:255]),
         ]))
+
+    def test_not_found_amount_currency_and_malformed_requests_are_logged(self):
+        log_model = self.env["tool.rental.webhook.log"].sudo()
+        last_log_id = log_model.search([], order="id desc", limit=1).id or 0
+
+        unknown_id = "unknown-%s" % self.order.id
+        unknown = self._send(
+            self._signature(order_ref="RENT/UNKNOWN", transaction_id=unknown_id),
+            order_ref="RENT/UNKNOWN",
+            transaction_id=unknown_id,
+        )
+        wrong_amount_id = "wrong-amount-%s" % self.order.id
+        wrong_amount = self._send(
+            self._signature(amount=49.0, transaction_id=wrong_amount_id),
+            amount=49.0,
+            transaction_id=wrong_amount_id,
+        )
+        wrong_currency_id = "wrong-currency-%s" % self.order.id
+        wrong_currency = self._send(
+            self._signature(currency="XXX", transaction_id=wrong_currency_id),
+            currency="XXX",
+            transaction_id=wrong_currency_id,
+        )
+        malformed_body = b'{"order_ref":'
+        malformed_signature = hmac.new(self.secret.encode(), malformed_body, hashlib.sha256).hexdigest()
+        malformed = self._send_raw(malformed_body, malformed_signature)
+
+        self.assertEqual([unknown.status_code, wrong_amount.status_code,
+                          wrong_currency.status_code, malformed.status_code], [404, 422, 422, 422])
+        log_model.invalidate_model()
+        new_logs = log_model.search([("id", ">", last_log_id)])
+        self.assertEqual(len(new_logs), 4)
+        self.assertEqual(set(new_logs.mapped("http_status")), {404, 422})
+        self.assertEqual(self.env["tool.rental.payment"].sudo().search_count([
+            ("order_id", "=", self.order.id),
+        ]), 0)
+        self.order.invalidate_recordset(["state"])
+        self.assertEqual(self.order.state, "rented")
