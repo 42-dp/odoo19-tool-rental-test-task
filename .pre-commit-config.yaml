@@ -3,4 +3,3 @@ repos:
     rev: v0.17.6
     hooks:
       - id: ruff
-        args: [--fix]

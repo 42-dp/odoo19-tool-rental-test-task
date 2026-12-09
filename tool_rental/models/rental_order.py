@@ -273,9 +273,9 @@ class ToolRentalOrder(models.Model):
     def _check_item_currency(self):
         for order in self:
             mismatched = order.line_ids.filtered(
-                lambda line: line.line_type == "tool"
+                lambda line, order_currency=order.currency_id: line.line_type == "tool"
                 and line.item_id
-                and line.item_id.currency_id != order.currency_id
+                and line.item_id.currency_id != order_currency
             )
             if mismatched:
                 raise ValidationError(_(

@@ -178,9 +178,8 @@ class TestToolRentalPaymentWebhook(HttpCase):
                 )
             return response.status_code
 
-        with self.allow_requests(all_requests=True):
-            with ThreadPoolExecutor(max_workers=2) as executor:
-                statuses = list(executor.map(send, bodies))
+        with self.allow_requests(all_requests=True), ThreadPoolExecutor(max_workers=2) as executor:
+            statuses = list(executor.map(send, bodies))
 
         self.assertCountEqual(statuses, [200, 422])
         self.assertEqual(self.env["tool.rental.payment"].search_count([
@@ -205,9 +204,8 @@ class TestToolRentalPaymentWebhook(HttpCase):
                 )
             return response.status_code
 
-        with self.allow_requests(all_requests=True):
-            with ThreadPoolExecutor(max_workers=2) as executor:
-                statuses = list(executor.map(lambda _index: send(), range(2)))
+        with self.allow_requests(all_requests=True), ThreadPoolExecutor(max_workers=2) as executor:
+            statuses = list(executor.map(lambda _index: send(), range(2)))
 
         self.assertEqual(statuses, [200, 200])
         self.assertEqual(self.env["tool.rental.payment"].sudo().search_count([

@@ -1,8 +1,11 @@
 [tool.ruff]
 line-length = 100
+target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "F", "B", "UP", "SIM", "RUF"]
+ignore = ["UP031", "RUF001", "RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401"]
+"**/__manifest__.py" = ["B018"]
