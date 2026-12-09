@@ -24,6 +24,7 @@ class ToolRentalOrder(models.Model):
     currency_id = fields.Many2one(
         "res.currency", required=True, default=lambda self: self.env.company.currency_id
     )
+    line_revision = fields.Integer(default=0, copy=False, readonly=True)
     state = fields.Selection(
         [("draft", "Draft"), ("rented", "Rented"), ("paid", "Paid"),
          ("returned", "Returned"), ("cancelled", "Cancelled")],
@@ -34,6 +35,55 @@ class ToolRentalOrder(models.Model):
     _rental_name_unique = models.Constraint(
         "unique(name)", "Rental reference must be unique."
     )
+
+    def _lock_workflow_rows(self):
+        """Serialize state and line operations per contract and refresh cached values."""
+        if not self:
+            return
+        order_ids = sorted(self.ids)
+        self.flush_recordset()
+        line_model = self.env["tool.rental.order.line"]
+        line_fields = [
+            "order_id", "line_type", "item_id", "description", "days", "price_per_day",
+            "currency_id", "subtotal",
+        ]
+        self.env.cr.execute(
+            "SELECT id FROM tool_rental_order_line WHERE order_id = ANY(%s) ORDER BY id",
+            [order_ids],
+        )
+        cached_line_ids = [row[0] for row in self.env.cr.fetchall()]
+        cached_lines = line_model.browse(cached_line_ids)
+        cached_lines.flush_recordset(line_fields)
+        self.env.cr.execute(
+            "SELECT id FROM tool_rental_order WHERE id = ANY(%s) ORDER BY id FOR UPDATE",
+            [order_ids],
+        )
+        self.invalidate_recordset([
+            "state", "line_ids", "partner_id", "user_id", "date_issue",
+            "planned_return_date", "actual_return_date", "currency_id", "is_overdue", "line_revision",
+        ], flush=False)
+        # Invalidating the One2many only refreshes its IDs, not fields already cached
+        # on those child records. Refresh them too before workflow decisions read lines.
+        self.env.cr.execute(
+            "SELECT id FROM tool_rental_order_line WHERE order_id = ANY(%s) ORDER BY id",
+            [order_ids],
+        )
+        line_ids = [row[0] for row in self.env.cr.fetchall()]
+        line_model.browse(line_ids).invalidate_recordset([
+            *line_fields,
+        ], flush=False)
+
+    def _touch_line_revision(self):
+        order_ids = sorted(self.ids)
+        if not order_ids:
+            return
+        # A child-line write must bump the parent row version too. Under PostgreSQL
+        # REPEATABLE READ, this makes a stale concurrent FOR UPDATE retry its transaction.
+        self.env.cr.execute(
+            "UPDATE tool_rental_order SET line_revision = line_revision + 1 WHERE id = ANY(%s)",
+            [order_ids],
+        )
+        self.env["tool.rental.order"].invalidate_model(["line_revision"])
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -47,6 +97,12 @@ class ToolRentalOrder(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
+        serialized_fields = {
+            "state", "line_ids", "partner_id", "user_id", "date_issue",
+            "planned_return_date", "actual_return_date", "currency_id", "is_overdue",
+        }
+        if serialized_fields.intersection(vals):
+            self._lock_workflow_rows()
         if "name" in vals and any(order.name != vals["name"] for order in self):
             raise UserError(_("Rental contract number cannot be changed."))
         if "amount_total" in vals:
@@ -179,6 +235,8 @@ class ToolRentalOrder(models.Model):
                 ))
 
     def action_rent(self):
+        # Lock the parent before reading lines; line edits use the same lock.
+        self._lock_workflow_rows()
         for order in self:
             if order.state != "draft":
                 raise UserError(_("Only draft contracts can be issued."))
@@ -226,6 +284,7 @@ class ToolRentalOrder(models.Model):
     def action_cancel(self):
         if not self.env.user.has_group("tool_rental.group_tool_rental_manager"):
             raise UserError(_("Only rental managers can cancel contracts."))
+        self._lock_workflow_rows()
         for order in self:
             if order.state not in ("draft", "rented"):
                 raise UserError(_("Only draft or rented contracts can be cancelled."))
@@ -236,8 +295,10 @@ class ToolRentalOrder(models.Model):
     def _cron_mark_overdue(self):
         today = fields.Date.context_today(self)
         orders = self.sudo().search([
-            ("state", "in", ("rented", "paid")), ("planned_return_date", "<", today),
+            ("planned_return_date", "<", today),
         ])
+        orders._lock_workflow_rows()
+        orders = orders.filtered(lambda order: order.state in ("rented", "paid"))
         orders.with_context(tool_rental_overdue_cron=True).write({"is_overdue": True})
         orders._migrate_legacy_overdue_activities()
         overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
@@ -269,6 +330,9 @@ class ToolRentalOrderLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        order_ids = sorted({vals["order_id"] for vals in vals_list if vals.get("order_id")})
+        orders = self.env["tool.rental.order"].browse(order_ids)
+        orders._lock_workflow_rows()
         for vals in vals_list:
             order = self.env["tool.rental.order"].browse(vals.get("order_id"))
             if order.state == "draft":
@@ -280,17 +344,35 @@ class ToolRentalOrderLine(models.Model):
                 and self.env.context.get("tool_rental_return_wizard")
             ):
                 raise UserError(_("Rental lines can be added only to draft contracts."))
-        return super().create(vals_list)
+        lines = super().create(vals_list)
+        lines.mapped("order_id").sudo()._touch_line_revision()
+        return lines
 
     def write(self, vals):
+        order_ids = set(self.mapped("order_id").ids)
+        if vals.get("order_id"):
+            order_ids.add(vals["order_id"])
+        orders = self.env["tool.rental.order"].browse(sorted(order_ids))
+        orders._lock_workflow_rows()
+        self.invalidate_recordset(["order_id", "item_id", "line_type"])
         if any(line.order_id.state != "draft" for line in self):
             raise UserError(_("Rental lines can be changed only in draft contracts."))
-        return super().write(vals)
+        if vals.get("order_id") and orders.filtered(lambda order: order.id == vals["order_id"]).state != "draft":
+            raise UserError(_("Rental lines can be moved only between draft contracts."))
+        result = super().write(vals)
+        orders.sudo()._touch_line_revision()
+        return result
 
     def unlink(self):
+        order_ids = self.mapped("order_id").ids
+        orders = self.env["tool.rental.order"].sudo().browse(order_ids)
+        orders._lock_workflow_rows()
+        self.invalidate_recordset(["order_id"])
         if any(line.order_id.state != "draft" for line in self):
             raise UserError(_("Rental lines can be deleted only from draft contracts."))
-        return super().unlink()
+        result = super().unlink()
+        orders._touch_line_revision()
+        return result
 
     @api.depends("days", "price_per_day")
     def _compute_subtotal(self):

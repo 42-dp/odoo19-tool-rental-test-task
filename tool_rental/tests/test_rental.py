@@ -67,6 +67,68 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(UserError):
             second.action_rent()
 
+    def test_issue_refreshes_line_values_after_acquiring_contract_lock(self):
+        today = fields.Date.today()
+        available_item = self.env["tool.rental.item"].create({
+            "name": "Available Drill",
+            "inventory_number": "AVAILABLE-DRILL",
+            "daily_rate": 10,
+        })
+        busy_item = self.env["tool.rental.item"].create({
+            "name": "Already Rented Drill",
+            "inventory_number": "BUSY-DRILL",
+            "daily_rate": 20,
+        })
+        incumbent = self.env["tool.rental.order"].create({
+            "partner_id": self.partner.id,
+            "date_issue": today,
+            "planned_return_date": today + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": busy_item.id,
+                "description": busy_item.name, "days": 2, "price_per_day": 20,
+            })],
+        })
+        incumbent.action_rent()
+        target = self.env["tool.rental.order"].create({
+            "partner_id": self.partner.id,
+            "date_issue": today,
+            "planned_return_date": today + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": available_item.id,
+                "description": available_item.name, "days": 2, "price_per_day": 10,
+            })],
+        })
+        line = target.line_ids
+        self.assertEqual(line.item_id, available_item)
+
+        # Simulate another transaction replacing the line after it was cached,
+        # including the parent revision bump used to force RR snapshot retries.
+        self.env.cr.execute(
+            "UPDATE tool_rental_order_line SET item_id = %s WHERE id = %s",
+            [busy_item.id, line.id],
+        )
+        self.env.cr.execute(
+            "UPDATE tool_rental_order SET line_revision = line_revision + 1 WHERE id = %s",
+            [target.id],
+        )
+
+        with self.assertRaises(UserError):
+            target.action_rent()
+        self.assertEqual(target.state, "draft")
+        self.assertEqual(line.item_id, busy_item)
+
+    def test_issue_rechecks_state_after_acquiring_contract_lock(self):
+        target = self._make_order("concurrent-cancel")
+        self.assertEqual(target.state, "draft")
+        self.env.cr.execute(
+            "UPDATE tool_rental_order SET state = 'cancelled' WHERE id = %s",
+            [target.id],
+        )
+
+        with self.assertRaises(UserError):
+            target.action_rent()
+        self.assertEqual(target.state, "cancelled")
+
     def test_cron_handles_already_overdue_orders_once_and_closes_on_finish(self):
         today = fields.Date.today()
         overdue_order = self.env["tool.rental.order"].create({

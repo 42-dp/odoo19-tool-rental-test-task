@@ -21,13 +21,7 @@ class ToolRentalReturnWizard(models.TransientModel):
         order = self.order_id
         # Serialize duplicate/concurrent submissions so the late fee and return
         # transition can only be applied once per contract.
-        self.env.cr.execute(
-            "SELECT id FROM tool_rental_order WHERE id = %s FOR UPDATE",
-            [order.id],
-        )
-        order.invalidate_recordset([
-            "state", "date_issue", "planned_return_date", "line_ids",
-        ])
+        order._lock_workflow_rows()
         if order.state != "paid":
             raise UserError(_("Only paid contracts can be returned."))
         if self.actual_return_date < order.date_issue:
