@@ -2,6 +2,25 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
 
+def _lock_issue_item_rows(cr, item_ids):
+    """Lock and update inventory rows so stale REPEATABLE READ snapshots fail."""
+    if not item_ids:
+        return []
+    cr.execute(
+        "SELECT id FROM tool_rental_item WHERE id = ANY(%s) ORDER BY id FOR UPDATE",
+        [sorted(set(item_ids))],
+    )
+    locked_item_ids = [row[0] for row in cr.fetchall()]
+    if locked_item_ids:
+        cr.execute(
+            "UPDATE tool_rental_item "
+            "SET issue_lock_version = issue_lock_version + 1 "
+            "WHERE id = ANY(%s)",
+            [locked_item_ids],
+        )
+    return locked_item_ids
+
+
 class ToolRentalOrder(models.Model):
     _name = "tool.rental.order"
     _description = "Tool Rental Contract"
@@ -242,7 +261,7 @@ class ToolRentalOrder(models.Model):
                 raise UserError(_("Only draft contracts can be issued."))
             if not order.line_ids.filtered(lambda line: line.item_id and line.line_type == "tool"):
                 raise UserError(_("Add at least one tool before issuing the contract."))
-        item_ids = self.mapped("line_ids.item_id").ids
+        item_ids = sorted(set(self.mapped("line_ids.item_id").ids))
         item_owners = {}
         for line in self.env["tool.rental.order.line"].search([
             ("order_id", "in", self.ids), ("line_type", "=", "tool"), ("item_id", "!=", False),
@@ -251,11 +270,11 @@ class ToolRentalOrder(models.Model):
             if previous_owner != line.order_id.id:
                 raise UserError(_("The same tool cannot be issued by two selected contracts."))
         if item_ids:
-            # Serialize issue operations for these items, so concurrent requests cannot both pass availability checks.
-            self.env.cr.execute(
-                "SELECT id FROM tool_rental_item WHERE id IN %s ORDER BY id FOR UPDATE",
-                [tuple(item_ids)],
-            )
+            # Updating the item row is essential under REPEATABLE READ: row locks
+            # alone do not refresh a waiting transaction's snapshot. The update
+            # makes concurrent issuers serialize or receive a retryable failure.
+            _lock_issue_item_rows(self.env.cr, item_ids)
+            self.env["tool.rental.item"].invalidate_model(["issue_lock_version"])
         # Record rules hide other users' lines; availability must be checked globally.
         occupied = self.env["tool.rental.order.line"].sudo().search([
             ("item_id", "in", item_ids), ("order_id.state", "in", ("rented", "paid")),

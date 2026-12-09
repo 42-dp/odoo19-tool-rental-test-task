@@ -13,6 +13,7 @@ class ToolRentalItem(models.Model):
     currency_id = fields.Many2one(
         "res.currency", required=True, default=lambda self: self.env.company.currency_id
     )
+    issue_lock_version = fields.Integer(default=0, copy=False, readonly=True)
     active = fields.Boolean(default=True)
     available = fields.Boolean(compute="_compute_available", search="_search_available")
     rental_line_ids = fields.One2many("tool.rental.order.line", "item_id")

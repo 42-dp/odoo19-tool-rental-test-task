@@ -1,8 +1,15 @@
 from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+import time
+from uuid import uuid4
 
-from odoo import fields
+import psycopg2
+from psycopg2.errors import SerializationFailure
+from odoo import SUPERUSER_ID, api, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase
+from odoo.tools import config
+from ..models.rental_order import _lock_issue_item_rows
 
 
 class TestToolRental(TransactionCase):
@@ -32,6 +39,44 @@ class TestToolRental(TransactionCase):
             })],
         })
         return order
+
+    def _make_committed_issue_fixture(self):
+        suffix = uuid4().hex
+        with self.registry.cursor() as cursor:
+            env = api.Environment(cursor, SUPERUSER_ID, {})
+            partner = env["res.partner"].create({"name": "Concurrent Rental " + suffix})
+            item = env["tool.rental.item"].create({
+                "name": "Concurrent Tool " + suffix,
+                "inventory_number": "CONCURRENT-" + suffix,
+                "daily_rate": 10,
+            })
+            orders = env["tool.rental.order"]
+            for _ in range(2):
+                orders |= env["tool.rental.order"].create({
+                    "partner_id": partner.id,
+                    "date_issue": fields.Date.today(),
+                    "planned_return_date": fields.Date.today() + timedelta(days=2),
+                    "line_ids": [(0, 0, {
+                        "line_type": "tool", "item_id": item.id, "days": 2,
+                    })],
+                })
+            fixture = {
+                "partner_id": partner.id,
+                "item_id": item.id,
+                "order_ids": orders.ids,
+            }
+            cursor.commit()
+
+        def cleanup():
+            with self.registry.cursor() as cursor:
+                env = api.Environment(cursor, SUPERUSER_ID, {})
+                env["tool.rental.order"].browse(fixture["order_ids"]).exists().unlink()
+                env["tool.rental.item"].browse(fixture["item_id"]).exists().unlink()
+                env["res.partner"].browse(fixture["partner_id"]).exists().unlink()
+                cursor.commit()
+
+        self.addCleanup(cleanup)
+        return fixture
 
     def test_contract_total_is_computed(self):
         order = self._make_order("total")
@@ -84,6 +129,108 @@ class TestToolRental(TransactionCase):
         first.action_rent()
         with self.assertRaises(UserError):
             second.action_rent()
+
+    def test_concurrent_issue_retries_stale_repeatable_read_snapshot(self):
+        fixture = self._make_committed_issue_fixture()
+        connection_options = {
+            "dbname": self.env.cr.dbname,
+            "host": config["db_host"],
+            "port": config["db_port"],
+            "user": config["db_user"],
+            "password": config["db_password"],
+        }
+        first = psycopg2.connect(**connection_options)
+        second = psycopg2.connect(**connection_options)
+        monitor = psycopg2.connect(**connection_options)
+        monitor.autocommit = True
+        first.set_session(isolation_level="REPEATABLE READ")
+        second.set_session(isolation_level="REPEATABLE READ")
+        backend_pid = second.get_backend_pid()
+
+        try:
+            order_a, order_b = fixture["order_ids"]
+            # Both transactions read the item and active rentals before the race,
+            # so they hold the same stale REPEATABLE READ snapshot.
+            with first.cursor() as cursor:
+                cursor.execute(
+                    "SELECT issue_lock_version FROM tool_rental_item WHERE id = %s",
+                    [fixture["item_id"]],
+                )
+                cursor.execute(
+                    "SELECT state FROM tool_rental_order WHERE id = %s", [order_a]
+                )
+                cursor.execute("""
+                    SELECT count(*) FROM tool_rental_order_line line
+                    JOIN tool_rental_order rental ON rental.id = line.order_id
+                    WHERE line.item_id = %s AND rental.state IN ('rented', 'paid')
+                """, [fixture["item_id"]])
+            with second.cursor() as cursor:
+                cursor.execute(
+                    "SELECT issue_lock_version FROM tool_rental_item WHERE id = %s",
+                    [fixture["item_id"]],
+                )
+                cursor.execute(
+                    "SELECT state FROM tool_rental_order WHERE id = %s", [order_b]
+                )
+                cursor.execute("""
+                    SELECT count(*) FROM tool_rental_order_line line
+                    JOIN tool_rental_order rental ON rental.id = line.order_id
+                    WHERE line.item_id = %s AND rental.state IN ('rented', 'paid')
+                """, [fixture["item_id"]])
+
+            with first.cursor() as cursor:
+                _lock_issue_item_rows(cursor, [fixture["item_id"]])
+                cursor.execute(
+                    "UPDATE tool_rental_order SET state = 'rented' WHERE id = %s",
+                    [order_a],
+                )
+
+            def issue_second_from_stale_snapshot():
+                try:
+                    with second.cursor() as cursor:
+                        _lock_issue_item_rows(cursor, [fixture["item_id"]])
+                        cursor.execute(
+                            "UPDATE tool_rental_order SET state = 'rented' WHERE id = %s",
+                            [order_b],
+                        )
+                    second.commit()
+                    return "issued"
+                except SerializationFailure:
+                    second.rollback()
+                    return "retry"
+
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(issue_second_from_stale_snapshot)
+                deadline = time.monotonic() + 10
+                saw_lock_wait = False
+                with monitor.cursor() as cursor:
+                    while time.monotonic() < deadline:
+                        cursor.execute(
+                            "SELECT wait_event_type, wait_event FROM pg_stat_activity WHERE pid = %s",
+                            [backend_pid],
+                        )
+                        activity = cursor.fetchone()
+                        if activity == ("Lock", "transactionid"):
+                            saw_lock_wait = True
+                            break
+                        time.sleep(0.02)
+                self.assertTrue(saw_lock_wait, "Second transaction should wait on the locked tool row.")
+                first.commit()
+                self.assertEqual(future.result(timeout=10), "retry")
+
+            with monitor.cursor() as cursor:
+                cursor.execute("""
+                    SELECT count(*) FROM tool_rental_order_line line
+                    JOIN tool_rental_order rental ON rental.id = line.order_id
+                    WHERE line.item_id = %s AND rental.state IN ('rented', 'paid')
+                """, [fixture["item_id"]])
+                self.assertEqual(cursor.fetchone()[0], 1)
+        finally:
+            first.rollback()
+            second.rollback()
+            first.close()
+            second.close()
+            monitor.close()
 
     def test_issue_refreshes_line_values_after_acquiring_contract_lock(self):
         today = fields.Date.today()
