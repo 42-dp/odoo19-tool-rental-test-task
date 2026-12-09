@@ -42,7 +42,6 @@
     </record>
 
     <record id="order_demo_draft" model="tool.rental.order">
-        <field name="name">RENT/DEMO/0001</field>
         <field name="partner_id" ref="partner_demo_company"/>
         <field name="user_id" ref="base.user_admin"/>
         <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
@@ -51,7 +50,6 @@
     </record>
 
     <record id="order_demo_rented" model="tool.rental.order">
-        <field name="name">RENT/DEMO/0002</field>
         <field name="partner_id" ref="partner_demo_individual"/>
         <field name="user_id" ref="base.user_admin"/>
         <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
@@ -60,7 +58,6 @@
     </record>
 
     <record id="order_demo_paid" model="tool.rental.order">
-        <field name="name">RENT/DEMO/0003</field>
         <field name="partner_id" ref="partner_demo_company"/>
         <field name="user_id" ref="base.user_admin"/>
         <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
@@ -69,7 +66,6 @@
     </record>
 
     <record id="order_demo_returned" model="tool.rental.order">
-        <field name="name">RENT/DEMO/0004</field>
         <field name="partner_id" ref="partner_demo_individual"/>
         <field name="user_id" ref="base.user_admin"/>
         <field name="date_issue" eval="(datetime.now() - timedelta(days=5)).strftime('%Y-%m-%d')"/>
@@ -78,7 +74,6 @@
     </record>
 
     <record id="order_demo_late_returned" model="tool.rental.order">
-        <field name="name">RENT/DEMO/0005</field>
         <field name="partner_id" ref="partner_demo_company"/>
         <field name="user_id" ref="base.user_admin"/>
         <field name="date_issue" eval="(datetime.now() - timedelta(days=5)).strftime('%Y-%m-%d')"/>
@@ -87,7 +82,6 @@
     </record>
 
     <record id="order_demo_cancelled" model="tool.rental.order">
-        <field name="name">RENT/DEMO/0006</field>
         <field name="partner_id" ref="partner_demo_individual"/>
         <field name="user_id" ref="base.user_admin"/>
         <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
@@ -96,7 +90,6 @@
     </record>
 
     <record id="order_demo_overdue" model="tool.rental.order">
-        <field name="name">RENT/DEMO/0007</field>
         <field name="partner_id" ref="partner_demo_company"/>
         <field name="user_id" ref="base.user_admin"/>
         <field name="date_issue" eval="(datetime.now() - timedelta(days=5)).strftime('%Y-%m-%d')"/>

@@ -86,6 +86,17 @@ class TestToolRental(TransactionCase):
         order = self._make_order("total")
         self.assertEqual(order.amount_total, 20)
 
+    def test_contract_name_is_always_generated_by_sequence(self):
+        order = self.env["tool.rental.order"].create({
+            "name": "RENT/9999/9999",
+            "partner_id": self.partner.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+        })
+
+        self.assertNotEqual(order.name, "RENT/9999/9999")
+        self.assertRegex(order.name, r"^RENT/\d{4}/\d{4,}$")
+
     def test_rental_line_create_update_and_delete_are_recorded_in_chatter(self):
         order = self._make_order("line-history")
         line = order.line_ids

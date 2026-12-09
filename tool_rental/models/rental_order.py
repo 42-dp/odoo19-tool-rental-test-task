@@ -112,8 +112,9 @@ class ToolRentalOrder(models.Model):
                 raise UserError(_("Rental contracts must be created in draft state."))
             if vals.get("actual_return_date"):
                 raise UserError(_("Actual return date can only be set by the Return wizard."))
-            if vals.get("name", "New") == "New":
-                vals["name"] = self.env["ir.sequence"].next_by_code("tool.rental.order") or "New"
+            vals["name"] = self.env["ir.sequence"].next_by_code("tool.rental.order")
+            if not vals["name"]:
+                raise UserError(_("Rental contract sequence is not configured."))
         return super().create(vals_list)
 
     def write(self, vals):
