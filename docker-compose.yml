@@ -33,7 +33,7 @@ services:
       ODOO_DEFAULT_LANGUAGE: ${ODOO_DEFAULT_LANGUAGE:-uk_UA}
       INSTALL_DEMO_DATA: ${INSTALL_DEMO_DATA:-false}
     entrypoint: ["/mnt/extra-addons/docker/odoo-entrypoint.sh"]
-    command: ["--database=${ODOO_DB_NAME:-odoo}", "--init=tool_rental"]
+    command: ["--database=${ODOO_DB_NAME:-odoo}"]
     volumes:
       - ./tool_rental:/mnt/extra-addons/tool_rental:ro
       - ./docker/odoo.conf:/etc/odoo/odoo.conf.template:ro
