@@ -502,6 +502,42 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(AccessError):
             return_wizard.action_apply()
 
+    def test_penalty_line_cannot_be_created_or_selected_in_draft(self):
+        user = self.env["res.users"].create({
+            "name": "Draft Penalty User", "login": "draft_penalty_user",
+        })
+        self.env.ref("tool_rental.group_tool_rental_user").write({
+            "user_ids": [(4, user.id)],
+        })
+        order = self.env["tool.rental.order"].with_user(user).create({
+            "partner_id": self.partner.id,
+            "user_id": user.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": self.item.id, "days": 2,
+            })],
+        })
+        line = order.line_ids
+        penalty_values = {
+            "line_type": "penalty",
+            "description": "Manually added penalty",
+            "days": 2,
+            "price_per_day": 999,
+        }
+        with self.assertRaises(UserError):
+            self.env["tool.rental.order.line"].with_user(user).create({
+                "order_id": order.id,
+                **penalty_values,
+            })
+        with self.assertRaises(UserError):
+            line.with_user(user).write({"line_type": "penalty"})
+        with self.assertRaises(UserError):
+            self.env["tool.rental.order.line"].sudo().with_context(
+                tool_rental_return_wizard=True
+            ).create({"order_id": order.id, **penalty_values})
+        self.assertEqual(order.amount_total, self.item.daily_rate * 2)
+
     def test_client_context_cannot_add_penalty_to_paid_contract(self):
         user = self.env["res.users"].create({
             "name": "Penalty Attack User", "login": "penalty_attack_user",

@@ -50,7 +50,7 @@
                         <group><field name="planned_return_date" readonly="state != 'draft'"/><field name="actual_return_date" readonly="1"/><field name="is_overdue" readonly="1"/><field name="currency_id" readonly="1"/></group>
                     </group>
                     <notebook>
-                        <page string="Rental Lines"><field name="line_ids" readonly="state != 'draft'"><list editable="bottom"><field name="line_type"/><field name="item_id" domain="[('available', '=', True)]" readonly="parent.state != 'draft'"/><field name="description"/><field name="days"/><field name="price_per_day"/><field name="subtotal"/></list></field><group class="oe_subtotal_footer"><field name="amount_total"/></group></page>
+                        <page string="Rental Lines"><field name="line_ids" readonly="state != 'draft'"><list editable="bottom"><field name="line_type" readonly="1"/><field name="item_id" domain="[('available', '=', True)]" readonly="parent.state != 'draft'"/><field name="description"/><field name="days"/><field name="price_per_day"/><field name="subtotal"/></list></field><group class="oe_subtotal_footer"><field name="amount_total"/></group></page>
                     </notebook>
                 </sheet>
                 <chatter/>

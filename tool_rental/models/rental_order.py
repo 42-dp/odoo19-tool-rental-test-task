@@ -364,14 +364,17 @@ class ToolRentalOrderLine(models.Model):
         orders._lock_workflow_rows()
         for vals in vals_list:
             order = self.env["tool.rental.order"].browse(vals.get("order_id"))
-            if order.state == "draft":
-                continue
-            if not (
+            is_return_wizard_penalty = (
                 order.state == "paid"
                 and vals.get("line_type") == "penalty"
                 and self.env.su
                 and self.env.context.get("tool_rental_return_wizard")
-            ):
+            )
+            if vals.get("line_type", "tool") == "penalty" and not is_return_wizard_penalty:
+                raise UserError(_("Penalty lines can only be added by the Return wizard."))
+            if order.state == "draft":
+                continue
+            if not is_return_wizard_penalty:
                 raise UserError(_("Rental lines can be added only to draft contracts."))
         lines = super().create(vals_list)
         lines.mapped("order_id").sudo()._touch_line_revision()
@@ -384,6 +387,8 @@ class ToolRentalOrderLine(models.Model):
         orders = self.env["tool.rental.order"].browse(sorted(order_ids))
         orders._lock_workflow_rows()
         self.invalidate_recordset(["order_id", "item_id", "line_type"])
+        if vals.get("line_type") == "penalty":
+            raise UserError(_("Penalty lines can only be added by the Return wizard."))
         if any(line.order_id.state != "draft" for line in self):
             raise UserError(_("Rental lines can be changed only in draft contracts."))
         if vals.get("order_id") and orders.filtered(lambda order: order.id == vals["order_id"]).state != "draft":
