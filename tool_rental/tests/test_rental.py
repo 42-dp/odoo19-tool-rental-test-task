@@ -197,6 +197,29 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(UserError):
             second.action_rent()
 
+    def test_issue_requires_rental_user_or_manager_group(self):
+        user_without_rental_role = self.env["res.users"].create({
+            "name": "No Rental Role", "login": "no_rental_role",
+        })
+        order = self._make_order("issue-without-role")
+
+        with self.assertRaises(AccessError):
+            order.with_user(user_without_rental_role).action_rent()
+        self.assertEqual(order.state, "draft")
+
+    def test_issue_requires_write_access_to_the_contract(self):
+        user = self.env["res.users"].create({
+            "name": "Other Rental User", "login": "other_rental_user",
+        })
+        self.env.ref("tool_rental.group_tool_rental_user").write({
+            "user_ids": [(4, user.id)],
+        })
+        another_users_order = self._make_order("issue-hidden-contract")
+
+        with self.assertRaises(AccessError):
+            another_users_order.with_user(user).action_rent()
+        self.assertEqual(another_users_order.state, "draft")
+
     def test_concurrent_issue_retries_stale_repeatable_read_snapshot(self):
         fixture = self._make_committed_issue_fixture()
         connection_options = {

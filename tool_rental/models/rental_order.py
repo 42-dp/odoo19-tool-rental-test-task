@@ -1,5 +1,5 @@
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from markupsafe import Markup, escape
 
 
@@ -275,6 +275,14 @@ class ToolRentalOrder(models.Model):
                 ))
 
     def action_rent(self):
+        if not self.env.su and not (
+            self.env.user.has_group("tool_rental.group_tool_rental_user")
+            or self.env.user.has_group("tool_rental.group_tool_rental_manager")
+        ):
+            raise AccessError(_("Only rental users or managers can issue contracts."))
+        # Public object methods can be invoked directly over RPC; explicitly apply
+        # both model ACLs and record rules before locking or elevating privileges.
+        self.check_access("write")
         # Lock the parent before reading lines; line edits use the same lock.
         self._lock_workflow_rows()
         for order in self:

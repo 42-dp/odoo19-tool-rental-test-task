@@ -89,6 +89,6 @@
 - [x] Повернення зі штрафом, smart button контакту, щоденний cron.
 - [x] Представлення, доступи (включно з початковою роллю адміністратора), вебхук, логування та ідемпотентність.
 - [x] Docker Compose, nginx, Makefile та інструкції.
-- [x] `make test`: 38 тестів пройшли без помилок.
+- [x] `make test`: 40 тестів пройшли без помилок.
 - [x] CI GitHub Actions запускає повний стек і `make test` на push та pull request.
 - [x] Pre-commit lint hook на Ruff.
