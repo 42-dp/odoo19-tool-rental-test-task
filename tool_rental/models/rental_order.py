@@ -105,6 +105,14 @@ class ToolRentalOrder(models.Model):
         )
         self.env["tool.rental.order"].invalidate_model(["line_revision"])
 
+    def _check_rental_access(self, operation):
+        if not self.env.su and not (
+            self.env.user.has_group("tool_rental.group_tool_rental_user")
+            or self.env.user.has_group("tool_rental.group_tool_rental_manager")
+        ):
+            raise AccessError(_("Only rental users or managers can operate on contracts."))
+        self.check_access(operation)
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
@@ -319,6 +327,7 @@ class ToolRentalOrder(models.Model):
 
     def action_open_return_wizard(self):
         self.ensure_one()
+        self._check_rental_access("write")
         if self.state != "paid":
             raise UserError(_("Only paid contracts can be returned."))
         return {

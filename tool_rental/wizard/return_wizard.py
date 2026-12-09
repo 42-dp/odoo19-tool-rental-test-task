@@ -20,6 +20,9 @@ class ToolRentalReturnWizard(models.TransientModel):
     def action_apply(self):
         self.ensure_one()
         order = self.order_id
+        # The order_id is readonly only in the view; RPC callers can submit any ID.
+        # Check the current user's module role and record rule before locks or sudo().
+        order._check_rental_access("write")
         # Serialize duplicate/concurrent submissions so the late fee and return
         # transition can only be applied once per contract.
         order._lock_workflow_rows()

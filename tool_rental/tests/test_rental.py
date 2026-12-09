@@ -611,6 +611,9 @@ class TestToolRental(TransactionCase):
         })
         with self.assertRaises(AccessError):
             return_wizard.action_apply()
+        hidden_order.invalidate_recordset(["state", "line_ids"])
+        self.assertEqual(hidden_order.state, "paid")
+        self.assertFalse(hidden_order.line_ids.filtered(lambda line: line.line_type == "penalty"))
 
     def test_penalty_line_cannot_be_created_or_selected_in_draft(self):
         user = self.env["res.users"].create({

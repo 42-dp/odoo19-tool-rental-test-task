@@ -554,6 +554,12 @@ msgid "Only rental managers can cancel contracts."
 msgstr "Скасовувати договори можуть лише менеджери прокату."
 
 #. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Only rental users or managers can operate on contracts."
+msgstr "Працювати з договорами можуть лише користувачі або менеджери прокату."
+
+#. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order_line__order_id
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_payment__order_id
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_return_wizard__order_id
