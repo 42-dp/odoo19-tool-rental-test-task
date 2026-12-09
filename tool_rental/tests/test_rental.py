@@ -453,6 +453,55 @@ class TestToolRental(TransactionCase):
         self.assertEqual(visible_order, another_responsible_order)
         self.assertEqual(visible_line, another_responsible_order.line_ids)
 
+    def test_direct_payment_and_return_of_hidden_order_are_rejected(self):
+        user = self.env["res.users"].create({
+            "name": "Payment and Return User", "login": "payment_return_user",
+        })
+        self.env.ref("tool_rental.group_tool_rental_user").write({
+            "user_ids": [(4, user.id)],
+        })
+        own_order = self.env["tool.rental.order"].with_user(user).create({
+            "partner_id": self.partner.id,
+            "user_id": user.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": self.item.id, "days": 2,
+            })],
+        })
+        own_order.action_rent()
+        with self.assertRaises(UserError):
+            own_order.with_user(user).write({"state": "paid"})
+        with self.assertRaises(UserError):
+            own_order.sudo().write({"state": "paid"})
+        self.assertEqual(own_order.state, "rented")
+
+        hidden_item = self.env["tool.rental.item"].create({
+            "name": "Hidden Customer Tool",
+            "inventory_number": "HIDDEN-CUSTOMER-TOOL",
+            "daily_rate": 10,
+        })
+        hidden_order = self.env["tool.rental.order"].create({
+            "partner_id": self.partner.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": hidden_item.id, "days": 2,
+            })],
+        })
+        hidden_order.action_rent()
+        hidden_order.sudo().with_context(tool_rental_verified_payment=True).write({
+            "state": "paid",
+        })
+        with self.assertRaises(AccessError):
+            hidden_order.with_user(user).action_open_return_wizard()
+        return_wizard = self.env["tool.rental.return.wizard"].with_user(user).create({
+            "order_id": hidden_order.id,
+            "actual_return_date": fields.Date.today(),
+        })
+        with self.assertRaises(AccessError):
+            return_wizard.action_apply()
+
     def test_client_context_cannot_add_penalty_to_paid_contract(self):
         user = self.env["res.users"].create({
             "name": "Penalty Attack User", "login": "penalty_attack_user",

@@ -169,7 +169,9 @@ class ToolRentalOrder(models.Model):
                     self.env.su and self.env.context.get("tool_rental_rent_action")
                 ):
                     raise UserError(_("Use the Issue action to rent tools."))
-                if target_state == "paid" and not self.env.su:
+                if target_state == "paid" and not (
+                    self.env.su and self.env.context.get("tool_rental_verified_payment")
+                ):
                     raise UserError(_("A contract can be marked paid only by a verified payment webhook."))
                 if target_state == "returned" and not (
                     self.env.su and self.env.context.get("tool_rental_return_wizard")
