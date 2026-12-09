@@ -82,6 +82,25 @@ class TestToolRental(TransactionCase):
         order = self._make_order("total")
         self.assertEqual(order.amount_total, 20)
 
+    def test_copy_paid_contract_starts_as_draft_without_generated_penalties(self):
+        source = self._make_order("copy-paid", days=2)
+        source.action_rent()
+        source.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
+        wizard = self.env["tool.rental.return.wizard"].create({
+            "order_id": source.id,
+            "actual_return_date": source.planned_return_date + timedelta(days=1),
+        })
+        wizard.action_apply()
+        self.assertTrue(source.actual_return_date)
+        self.assertTrue(source.line_ids.filtered(lambda line: line.line_type == "penalty"))
+
+        duplicate = source.copy()
+        self.assertEqual(duplicate.state, "draft")
+        self.assertFalse(duplicate.actual_return_date)
+        self.assertNotEqual(duplicate.name, source.name)
+        self.assertTrue(duplicate.line_ids)
+        self.assertTrue(all(line.line_type == "tool" for line in duplicate.line_ids))
+
     def test_order_line_defaults_are_applied_server_side(self):
         order = self.env["tool.rental.order"].create({
             "partner_id": self.partner.id,

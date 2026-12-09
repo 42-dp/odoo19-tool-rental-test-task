@@ -187,6 +187,24 @@ class ToolRentalOrder(models.Model):
             self._close_overdue_activities(feedback)
         return result
 
+    def copy(self, default=None):
+        self.ensure_one()
+        default = dict(default or {})
+        # Duplicated contracts are new drafts. Tool lines are copied, while
+        # return dates and generated late-penalty lines belong to the source.
+        default.update({
+            "state": "draft",
+            "actual_return_date": False,
+            "line_ids": [(0, 0, {
+                "line_type": "tool",
+                "item_id": line.item_id.id,
+                "description": line.description,
+                "days": line.days,
+                "price_per_day": line.price_per_day,
+            }) for line in self.line_ids if line.line_type == "tool"],
+        })
+        return super().copy(default)
+
     def _close_overdue_activities(self, feedback):
         self._migrate_legacy_overdue_activities()
         overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
