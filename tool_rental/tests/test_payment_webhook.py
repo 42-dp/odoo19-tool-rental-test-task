@@ -26,7 +26,13 @@ class TestToolRentalPaymentWebhook(HttpCase):
         # through a regular cursor, since Odoo's test cursor intentionally forbids commit().
         with self.registry.cursor() as cursor:
             env = api.Environment(cursor, SUPERUSER_ID, {})
-            env["ir.config_parameter"].sudo().set_param("tool_rental.webhook_secret", self.secret)
+            config_parameters = env["ir.config_parameter"].sudo()
+            self.previous_webhook_secret = config_parameters.get_param(
+                "tool_rental.webhook_secret", default=None
+            )
+            log_model = env["tool.rental.webhook.log"].sudo()
+            self.webhook_log_id_before = log_model.search([], order="id desc", limit=1).id or 0
+            config_parameters.set_param("tool_rental.webhook_secret", self.secret)
             partner = env["res.partner"].create({"name": "Webhook Customer"})
             item = env["tool.rental.item"].create({
                 "name": "Webhook Saw",
@@ -45,9 +51,45 @@ class TestToolRentalPaymentWebhook(HttpCase):
             })
             order.action_rent()
             order_id = order.id
+            self.webhook_fixture = {
+                "order_id": order.id,
+                "item_id": item.id,
+                "partner_id": partner.id,
+            }
             self.transaction_id = "tx_test_%s" % order.id
             cursor.commit()
         self.order = self.env["tool.rental.order"].browse(order_id)
+        self.addCleanup(self._cleanup_committed_fixtures)
+
+    def _cleanup_committed_fixtures(self):
+        with self.registry.cursor() as cursor:
+            env = api.Environment(cursor, SUPERUSER_ID, {})
+            env["tool.rental.webhook.log"].sudo().search([
+                ("id", ">", self.webhook_log_id_before),
+            ]).unlink()
+            env["tool.rental.payment"].sudo().search([
+                ("order_id", "=", self.webhook_fixture["order_id"]),
+            ]).unlink()
+            cursor.execute(
+                "UPDATE tool_rental_order SET state = 'draft' WHERE id = %s",
+                [self.webhook_fixture["order_id"]],
+            )
+            order = env["tool.rental.order"].browse(self.webhook_fixture["order_id"])
+            order.invalidate_recordset(["state"])
+            order.unlink()
+            env["tool.rental.item"].browse(self.webhook_fixture["item_id"]).unlink()
+            env["res.partner"].browse(self.webhook_fixture["partner_id"]).unlink()
+
+            config_parameters = env["ir.config_parameter"].sudo()
+            if self.previous_webhook_secret is None:
+                config_parameters.search([
+                    ("key", "=", "tool_rental.webhook_secret"),
+                ]).unlink()
+            else:
+                config_parameters.set_param(
+                    "tool_rental.webhook_secret", self.previous_webhook_secret
+                )
+            cursor.commit()
 
     def _payload(self, **overrides):
         payload = {
