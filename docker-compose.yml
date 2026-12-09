@@ -29,6 +29,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-odoo}
       ODOO_DB_NAME: ${ODOO_DB_NAME:-odoo}
       ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:?Set ODOO_ADMIN_PASSWORD in .env}
+      ODOO_DEFAULT_COUNTRY: ${ODOO_DEFAULT_COUNTRY:-UA}
+      ODOO_DEFAULT_LANGUAGE: ${ODOO_DEFAULT_LANGUAGE:-uk_UA}
       INSTALL_DEMO_DATA: ${INSTALL_DEMO_DATA:-false}
     entrypoint: ["/mnt/extra-addons/docker/odoo-entrypoint.sh"]
     command: ["--database=${ODOO_DB_NAME:-odoo}", "--init=tool_rental"]

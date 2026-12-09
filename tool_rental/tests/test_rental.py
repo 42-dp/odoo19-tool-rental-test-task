@@ -74,6 +74,9 @@ class TestToolRental(TransactionCase):
     def test_admin_is_rental_manager_by_default(self):
         admin = self.env.ref("base.user_admin")
         self.assertTrue(admin.has_group("tool_rental.group_tool_rental_manager"))
+        self.assertEqual(admin.lang, "uk_UA")
+        self.assertEqual(self.env.company.country_id.code, "UA")
+        self.assertEqual(self.env.company.currency_id.name, "UAH")
 
     def test_tool_cannot_be_issued_twice(self):
         first = self._make_order("first")

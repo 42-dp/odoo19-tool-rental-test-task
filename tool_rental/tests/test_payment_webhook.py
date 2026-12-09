@@ -84,7 +84,7 @@ class TestToolRentalPaymentWebhook(HttpCase):
         ]), 1)
         self.order.invalidate_recordset(["message_ids"])
         self.assertTrue(self.order.message_ids.filtered(
-            lambda message: "Payment received via webhook" in message.body
+            lambda message: self.transaction_id in message.body
         ))
 
     def test_invalid_signature_is_rejected_without_payment(self):
