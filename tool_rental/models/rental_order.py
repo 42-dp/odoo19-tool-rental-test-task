@@ -1,4 +1,4 @@
-from odoo import api, fields, models, _
+from odoo import Command, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from markupsafe import Markup, escape
 
@@ -64,8 +64,8 @@ class ToolRentalOrder(models.Model):
         self.flush_recordset()
         line_model = self.env["tool.rental.order.line"]
         line_fields = [
-            "order_id", "line_type", "item_id", "description", "days", "price_per_day",
-            "currency_id", "subtotal",
+            "order_id", "order_state", "line_type", "item_id", "description", "days",
+            "price_per_day", "currency_id", "subtotal",
         ]
         self.env.cr.execute(
             "SELECT id FROM tool_rental_order_line WHERE order_id = ANY(%s) ORDER BY id",
@@ -202,7 +202,7 @@ class ToolRentalOrder(models.Model):
         default.update({
             "state": "draft",
             "actual_return_date": False,
-            "line_ids": [(0, 0, {
+            "line_ids": [Command.create({
                 "line_type": "tool",
                 "item_id": line.item_id.id,
                 "description": line.description,
@@ -213,37 +213,13 @@ class ToolRentalOrder(models.Model):
         return super().copy(default)
 
     def _close_overdue_activities(self, feedback):
-        self._migrate_legacy_overdue_activities()
         overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
         for order in self:
             overdue_activities = order.sudo().activity_ids.filtered(
-                lambda activity: activity.activity_type_id == overdue_type
+                lambda activity, activity_type=overdue_type: activity.activity_type_id == activity_type
             )
             if overdue_activities:
                 overdue_activities.action_feedback(feedback=feedback)
-
-    def _migrate_legacy_overdue_activities(self):
-        """Convert pre-custom-type overdue todos once, recognizing legacy translations."""
-        if not self:
-            return
-        generic_todo = self.env.ref("mail.mail_activity_data_todo")
-        overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
-        activities = self.env["mail.activity"].sudo().search([
-            ("res_model", "=", self._name),
-            ("res_id", "in", self.ids),
-            ("activity_type_id", "=", generic_todo.id),
-        ])
-        legacy_summaries = {
-            "Rental is overdue",
-            "Прокат прострочено",
-        }
-        for activity in activities:
-            localized_summaries = {
-                activity.with_context(lang=lang).summary
-                for lang in ("en_US", "uk_UA")
-            }
-            if localized_summaries.intersection(legacy_summaries):
-                activity.write({"activity_type_id": overdue_type.id})
 
     @api.depends("line_ids.subtotal")
     def _compute_amount_total(self):
@@ -361,18 +337,30 @@ class ToolRentalOrder(models.Model):
     @api.model
     def _cron_mark_overdue(self):
         today = fields.Date.context_today(self)
+        overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
+        notified_groups = self.env["mail.activity"].sudo()._read_group(
+            [("res_model", "=", self._name), ("activity_type_id", "=", overdue_type.id)],
+            ["res_id"],
+            [],
+        )
+        notified_ids = [res_id for res_id, in notified_groups if res_id]
         orders = self.sudo().search([
             ("planned_return_date", "<", today),
             ("state", "in", ("rented", "paid")),
+            "|",
+            ("is_overdue", "=", False),
+            ("id", "not in", notified_ids),
         ])
+        if not orders:
+            return True
         orders._lock_workflow_rows()
         orders = orders.filtered(lambda order: order.state in ("rented", "paid"))
-        orders.with_context(tool_rental_overdue_cron=True).write({"is_overdue": True})
-        orders._migrate_legacy_overdue_activities()
-        overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
+        to_mark = orders.filtered(lambda order: not order.is_overdue)
+        if to_mark:
+            to_mark.with_context(tool_rental_overdue_cron=True).write({"is_overdue": True})
         for order in orders:
             existing_activity = order.activity_ids.filtered(
-                lambda activity: activity.activity_type_id == overdue_type
+                lambda activity, activity_type=overdue_type: activity.activity_type_id == activity_type
             )
             if not existing_activity:
                 order.activity_schedule(
@@ -388,6 +376,7 @@ class ToolRentalOrderLine(models.Model):
     _description = "Tool Rental Contract Line"
 
     order_id = fields.Many2one("tool.rental.order", required=True, ondelete="cascade", index=True)
+    order_state = fields.Selection(related="order_id.state", store=True, readonly=True, index=True)
     line_type = fields.Selection([("tool", "Tool"), ("penalty", "Late penalty")], default="tool", required=True)
     item_id = fields.Many2one("tool.rental.item", ondelete="restrict", index=True)
     description = fields.Char(required=True)
@@ -395,6 +384,14 @@ class ToolRentalOrderLine(models.Model):
     price_per_day = fields.Monetary(required=True, currency_field="currency_id")
     currency_id = fields.Many2one(related="order_id.currency_id", store=True, readonly=True)
     subtotal = fields.Monetary(compute="_compute_subtotal", store=True, currency_field="currency_id")
+
+    def init(self):
+        super().init()
+        self.env.cr.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS tool_rental_order_line_active_item_uniq "
+            "ON tool_rental_order_line (item_id) "
+            "WHERE line_type = 'tool' AND order_state IN ('rented', 'paid')"
+        )
 
     def _history_value(self, field_name):
         self.ensure_one()
@@ -410,6 +407,13 @@ class ToolRentalOrderLine(models.Model):
 
     def _history_summary(self):
         self.ensure_one()
+        if self.line_type == "penalty":
+            return _(
+                "Penalty: %(description)s; days: %(days)s; daily rate: %(rate)s",
+                description=self.description,
+                days=self.days,
+                rate=self.price_per_day,
+            )
         return _(
             "Tool: %(tool)s; description: %(description)s; days: %(days)s; daily rate: %(rate)s",
             tool=self._history_value("item_id"),

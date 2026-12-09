@@ -1,4 +1,4 @@
-from odoo import api, fields, models, _
+from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError
 
 
@@ -35,14 +35,20 @@ class ToolRentalReturnWizard(models.TransientModel):
         overdue_days = max(0, (self.actual_return_date - order.planned_return_date).days)
         if overdue_days:
             tool_lines = order.line_ids.filtered(lambda line: line.line_type == "tool" and line.item_id)
-            for line in tool_lines:
-                # Elevate only after validating the paid order and computing the per-tool penalty.
-                order.sudo().with_context(tool_rental_return_wizard=True).write({"line_ids": [(0, 0, {
+            penalty_commands = [
+                Command.create({
                     "line_type": "penalty",
                     "description": _("Late return fee: %(tool)s", tool=line.item_id.name),
                     "days": overdue_days,
-                    "price_per_day": line.price_per_day * 1.5,
-                })]})
+                    "price_per_day": order.currency_id.round(line.price_per_day * 1.5),
+                })
+                for line in tool_lines
+            ]
+            if penalty_commands:
+                # Elevate only after validating the paid order and computing all per-tool penalties.
+                order.sudo().with_context(tool_rental_return_wizard=True).write({
+                    "line_ids": penalty_commands,
+                })
         # Elevate only after validating that the user can return this paid contract and computing its late fee.
         order.sudo().with_context(tool_rental_return_wizard=True).write({
             "actual_return_date": self.actual_return_date,

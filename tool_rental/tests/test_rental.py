@@ -4,11 +4,11 @@ import time
 from uuid import uuid4
 
 import psycopg2
-from psycopg2.errors import SerializationFailure
+from psycopg2.errors import SerializationFailure, UniqueViolation
 from odoo import SUPERUSER_ID, api, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase
-from odoo.tools import config
+from odoo.tools import config, mute_logger
 from ..models.rental_order import _lock_issue_item_rows
 
 
@@ -486,18 +486,12 @@ class TestToolRental(TransactionCase):
         })
         overdue_order.action_rent()
         self.assertTrue(overdue_order.is_overdue)
-        legacy_activity = overdue_order.activity_schedule(
-            "mail.mail_activity_data_todo",
-            user_id=overdue_order.user_id.id,
-            summary="Прокат прострочено",
-        )
         overdue_order._cron_mark_overdue()
         overdue_type = self.env.ref("tool_rental.mail_activity_type_overdue_rental")
         overdue_activities = overdue_order.activity_ids.filtered(
             lambda activity: activity.activity_type_id == overdue_type
         )
         self.assertEqual(len(overdue_activities), 1)
-        self.assertEqual(overdue_activities, legacy_activity)
         overdue_order.with_context(lang="uk_UA")._cron_mark_overdue()
         self.assertEqual(len(overdue_order.activity_ids.filtered(
             lambda activity: activity.activity_type_id == overdue_type
@@ -835,3 +829,13 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(UserError):
             wizard.action_apply()
         self.assertEqual(len(order.line_ids.filtered(lambda line: line.line_type == "penalty")), 1)
+
+    def test_database_partial_unique_index_prevents_double_active_tool_line(self):
+        first = self._make_order("index-one")
+        second = self._make_order("index-two")
+        first.action_rent()
+        with mute_logger("odoo.sql_db"), self.assertRaises(UniqueViolation), self.env.cr.savepoint():
+            self.env.cr.execute(
+                "UPDATE tool_rental_order_line SET order_state = 'rented' WHERE id = %s",
+                [second.line_ids.id],
+            )
