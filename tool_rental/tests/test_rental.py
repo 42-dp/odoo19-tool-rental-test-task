@@ -271,6 +271,17 @@ class TestToolRental(TransactionCase):
         )
         html_text = html.decode() if isinstance(html, bytes) else html
         self.assertIn("Tool Delivery Act", html_text)
+        self.assertIn(self.item.inventory_number, html_text)
+
+        uk_html, _content_type = self.env["ir.actions.report"].with_context(
+            lang="uk_UA"
+        )._render_qweb_html(action.report_name, [order.id])
+        uk_html_text = uk_html.decode() if isinstance(uk_html, bytes) else uk_html
+        self.assertIn("Акт видачі інструменту", uk_html_text)
+        self.assertIn("Договір:", uk_html_text)
+        self.assertIn("Клієнт:", uk_html_text)
+        self.assertIn("Інвентарний номер", uk_html_text)
+        self.assertIn("Разом", uk_html_text)
 
     def test_admin_is_rental_manager_by_default(self):
         admin = self.env.ref("base.user_admin")

@@ -42,12 +42,17 @@
                                 <strong>Planned Return:</strong>
                                 <span t-field="o.planned_return_date"/>
                             </div>
+                            <div class="col-6" t-if="o.actual_return_date">
+                                <strong>Actual Return:</strong>
+                                <span t-field="o.actual_return_date"/>
+                            </div>
                         </div>
 
                         <table class="table table-sm">
                             <thead>
                                 <tr>
                                     <th>Description</th>
+                                    <th>Inventory Number</th>
                                     <th class="text-end">Days</th>
                                     <th class="text-end">Daily Rate</th>
                                     <th class="text-end">Line Total</th>
@@ -56,6 +61,10 @@
                             <tbody>
                                 <tr t-foreach="o.line_ids" t-as="line">
                                     <td><span t-field="line.description"/></td>
+                                    <td>
+                                        <span t-if="line.item_id" t-field="line.item_id.inventory_number"/>
+                                        <span t-else="">—</span>
+                                    </td>
                                     <td class="text-end"><span t-field="line.days"/></td>
                                     <td class="text-end"><span t-field="line.price_per_day"/></td>
                                     <td class="text-end"><span t-field="line.subtotal"/></td>
@@ -63,7 +72,7 @@
                             </tbody>
                             <tfoot>
                                 <tr>
-                                    <td colspan="3" class="text-end"><strong>Total</strong></td>
+                                    <td colspan="4" class="text-end"><strong>Total</strong></td>
                                     <td class="text-end"><strong t-field="o.amount_total"/></td>
                                 </tr>
                             </tfoot>

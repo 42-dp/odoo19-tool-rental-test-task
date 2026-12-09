@@ -14,51 +14,61 @@ msgstr ""
 "n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
 #. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "%(field)s: %(old)s → %(new)s"
+msgstr "%(field)s: %(old)s → %(new)s"
+
+#. module: tool_rental
 #: model:ir.actions.report,print_report_name:tool_rental.action_report_tool_rental_delivery
 msgid "'Delivery Act - %s' % (object.name)"
-msgstr ""
+msgstr "'Акт видачі - %s' % (object.name)"
+
+#. module: tool_rental
+#: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
+msgid "<strong>Actual Return:</strong>"
+msgstr "<strong>Фактичне повернення:</strong>"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "<strong>Contract:</strong>"
-msgstr ""
+msgstr "<strong>Договір:</strong>"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "<strong>Customer:</strong>"
-msgstr ""
+msgstr "<strong>Клієнт:</strong>"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "<strong>Issue Date:</strong>"
-msgstr ""
+msgstr "<strong>Дата видачі:</strong>"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "<strong>Planned Return:</strong>"
-msgstr ""
+msgstr "<strong>Планове повернення:</strong>"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "<strong>Responsible:</strong>"
-msgstr ""
+msgstr "<strong>Відповідальний:</strong>"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "<strong>Status:</strong>"
-msgstr ""
+msgstr "<strong>Статус:</strong>"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "<strong>Total</strong>"
-msgstr ""
+msgstr "<strong>Разом</strong>"
 
 #. module: tool_rental
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
 msgid "A contract can be marked paid only by a verified payment webhook."
-msgstr ""
-"Договір можна позначити оплаченим лише після перевіреного вебхука платежу."
+msgstr "Договір можна позначити оплаченим лише після перевіреного вебхука платежу."
 
 #. module: tool_rental
 #. odoo-python
@@ -142,7 +152,7 @@ msgstr "Додайте щонайменше один інструмент пер
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_payment__amount
 msgid "Amount"
-msgstr ""
+msgstr "Сума"
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__amount_total
@@ -150,12 +160,41 @@ msgid "Amount Total"
 msgstr "Загальна сума"
 
 #. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_item.py:0
+msgid "An actively rented tool cannot be archived."
+msgstr "Не можна архівувати інструмент, який зараз перебуває у прокаті."
+
+#. module: tool_rental
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_item_search
+msgid "Archived"
+msgstr "Архівні"
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Archived tools cannot be added to a rental contract."
+msgstr "Архівні інструменти не можна додавати до договору прокату."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Archived tools cannot be issued: %s"
+msgstr "Архівні інструменти не можна видавати: %s"
+
+#. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__message_attachment_count
 msgid "Attachment Count"
 msgstr ""
 
 #. module: tool_rental
+#: model:ir.ui.menu,name:tool_rental.menu_tool_rental_audit
+msgid "Audit"
+msgstr "Аудит"
+
+#. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_item__available
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_item_search
 msgid "Available"
 msgstr "Доступний"
 
@@ -168,6 +207,11 @@ msgstr "Скасувати"
 #: model:ir.model.fields.selection,name:tool_rental.selection__tool_rental_order__state__cancelled
 msgid "Cancelled"
 msgstr "Скасовано"
+
+#. module: tool_rental
+#: model:ir.actions.server,name:tool_rental.ir_cron_cleanup_webhook_logs_ir_actions_server
+msgid "Clean up webhook logs older than 180 days"
+msgstr "Очищати журнали вебхука старші 180 днів"
 
 #. module: tool_rental
 #: model:ir.model,name:tool_rental.model_res_config_settings
@@ -232,6 +276,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__currency_id
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order_line__currency_id
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_payment__currency_id
+#: model:ir.model.fields,field_description:tool_rental.field_tool_rental_return_wizard__currency_id
 msgid "Currency"
 msgstr "Валюта"
 
@@ -254,7 +299,7 @@ msgstr "Денна ставка"
 #. module: tool_rental
 #: model:ir.model.constraint,message:tool_rental.constraint_tool_rental_item_daily_rate_nonnegative
 msgid "Daily rate cannot be negative."
-msgstr ""
+msgstr "Денна ставка не може бути від’ємною."
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__date_issue
@@ -262,6 +307,8 @@ msgid "Date Issue"
 msgstr "Дата видачі"
 
 #. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order_line__days
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "Days"
@@ -279,6 +326,8 @@ msgid "Delivery Act"
 msgstr "Акт видачі"
 
 #. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order_line__description
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "Description"
@@ -310,7 +359,7 @@ msgstr "Чернетка"
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
 msgid "Every rented tool must use the contract currency (%s)."
-msgstr ""
+msgstr "Кожен орендований інструмент має використовувати валюту договору (%s)."
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__message_follower_ids
@@ -340,7 +389,7 @@ msgstr ""
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_webhook_log__http_status
 msgid "Http Status"
-msgstr ""
+msgstr "HTTP-статус"
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_res_config_settings__id
@@ -383,13 +432,14 @@ msgstr "Недопустимий перехід статусу прокату: %
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_item__inventory_number
+#: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
 msgid "Inventory Number"
 msgstr "Інвентарний номер"
 
 #. module: tool_rental
 #: model:ir.model.constraint,message:tool_rental.constraint_tool_rental_item_inventory_number_unique
 msgid "Inventory number must be unique."
-msgstr ""
+msgstr "Інвентарний номер має бути унікальним."
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__message_is_follower
@@ -399,12 +449,17 @@ msgstr ""
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__is_overdue
 msgid "Is Overdue"
-msgstr ""
+msgstr "Прострочено"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_order_form
 msgid "Issue"
 msgstr "Видати"
+
+#. module: tool_rental
+#: model:ir.model.fields,field_description:tool_rental.field_tool_rental_item__issue_lock_version
+msgid "Issue Lock Version"
+msgstr ""
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
@@ -414,7 +469,7 @@ msgstr "Видав: ____________________"
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order_line__item_id
 msgid "Item"
-msgstr ""
+msgstr "Інструмент"
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_item__write_uid
@@ -450,6 +505,11 @@ msgstr "Штраф за запізнення: %(tool)s"
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__line_ids
 msgid "Line"
+msgstr "Рядок"
+
+#. module: tool_rental
+#: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__line_revision
+msgid "Line Revision"
 msgstr ""
 
 #. module: tool_rental
@@ -460,12 +520,12 @@ msgstr "Сума рядка"
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order_line__line_type
 msgid "Line Type"
-msgstr ""
+msgstr "Тип рядка"
 
 #. module: tool_rental
 #: model:ir.actions.server,name:tool_rental.ir_cron_mark_rentals_overdue_ir_actions_server
 msgid "Mark overdue rentals and notify responsibles"
-msgstr ""
+msgstr "Позначити прострочені прокати та сповістити відповідальних"
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__message_has_error
@@ -509,6 +569,12 @@ msgid "Next Activity Type"
 msgstr ""
 
 #. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "No tool"
+msgstr "Без інструмента"
+
+#. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__message_needaction_counter
 msgid "Number of Actions"
 msgstr ""
@@ -531,14 +597,20 @@ msgstr ""
 #. module: tool_rental
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
-msgid "Only draft contracts can be issued."
-msgstr "Видати можна лише договори-чернетки."
+msgid "Only draft contracts can be cancelled."
+msgstr "Скасувати можна лише договори-чернетки."
 
 #. module: tool_rental
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
-msgid "Only draft or rented contracts can be cancelled."
-msgstr "Скасувати можна лише договори-чернетки або видані договори."
+msgid "Only draft contracts can be deleted."
+msgstr "Видалити можна лише договори-чернетки."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Only draft contracts can be issued."
+msgstr "Видати можна лише договори-чернетки."
 
 #. module: tool_rental
 #. odoo-python
@@ -556,6 +628,12 @@ msgstr "Скасовувати договори можуть лише менед
 #. module: tool_rental
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
+msgid "Only rental users or managers can issue contracts."
+msgstr "Видавати договори можуть лише користувачі або менеджери прокату."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
 msgid "Only rental users or managers can operate on contracts."
 msgstr "Працювати з договорами можуть лише користувачі або менеджери прокату."
 
@@ -564,12 +642,12 @@ msgstr "Працювати з договорами можуть лише кор�
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_payment__order_id
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_return_wizard__order_id
 msgid "Order"
-msgstr ""
+msgstr "Договір"
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_webhook_log__order_ref
 msgid "Order Ref"
-msgstr ""
+msgstr "Номер договору"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_order_kanban
@@ -601,7 +679,12 @@ msgstr "Оплачено"
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__partner_id
 msgid "Partner"
-msgstr ""
+msgstr "Клієнт"
+
+#. module: tool_rental
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_payment_form
+msgid "Payment"
+msgstr "Платіж"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.res_config_settings_view_form_tool_rental
@@ -620,6 +703,32 @@ msgid "Payment received via webhook (transaction %s)."
 msgstr "Платіж отримано через вебхук (транзакція %s)."
 
 #. module: tool_rental
+#: model:ir.actions.act_window,name:tool_rental.action_tool_rental_payments
+#: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__payment_ids
+#: model:ir.ui.menu,name:tool_rental.menu_tool_rental_payments
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_order_form
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_payment_list
+msgid "Payments"
+msgstr "Платежі"
+
+#. module: tool_rental
+#: model:ir.model.fields,field_description:tool_rental.field_tool_rental_return_wizard__penalty_amount
+msgid "Penalty Amount"
+msgstr "Сума штрафу"
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Penalty lines can only be added by the Return wizard."
+msgstr "Рядки штрафів може додавати лише майстер повернення."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Penalty: %(description)s; days: %(days)s; daily rate: %(rate)s"
+msgstr "Штраф: %(description)s; днів: %(days)s; ставка за день: %(rate)s"
+
+#. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__planned_return_date
 msgid "Planned Return Date"
 msgstr "Планова дата повернення"
@@ -631,6 +740,8 @@ msgid "Planned return date cannot be before issue date."
 msgstr "Планова дата повернення не може бути раніше дати видачі."
 
 #. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order_line__price_per_day
 msgid "Price Per Day"
 msgstr "Ціна за день"
@@ -641,15 +752,25 @@ msgid "Processed Rental Payment"
 msgstr "Оброблений платіж за прокат"
 
 #. module: tool_rental
+#: model:ir.model.fields,field_description:tool_rental.field_tool_rental_webhook_log__transaction_id_raw
+msgid "Raw Transaction ID"
+msgstr "Необроблений ідентифікатор транзакції"
+
+#. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_payment__received_at
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_webhook_log__received_at
 msgid "Received At"
-msgstr ""
+msgstr "Отримано"
+
+#. module: tool_rental
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_webhook_log_search
+msgid "Rejected"
+msgstr "Відхилені"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_order_form
 msgid "Rental Contract"
-msgstr ""
+msgstr "Договір прокату"
 
 #. module: tool_rental
 #: model:ir.actions.act_window,name:tool_rental.action_tool_rental_orders
@@ -665,7 +786,7 @@ msgstr "Історія прокату"
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_item__rental_line_ids
 msgid "Rental Line"
-msgstr ""
+msgstr "Рядок прокату"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_order_form
@@ -681,7 +802,7 @@ msgstr "Менеджер прокату"
 #: model:ir.model.fields,field_description:tool_rental.field_res_partner__rental_order_count
 #: model:ir.model.fields,field_description:tool_rental.field_res_users__rental_order_count
 msgid "Rental Order Count"
-msgstr ""
+msgstr "Кількість договорів прокату"
 
 #. module: tool_rental
 #: model:ir.model,name:tool_rental.model_tool_rental_item
@@ -708,38 +829,8 @@ msgstr "Номер договору прокату змінювати не мо�
 #. module: tool_rental
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
-msgid "Rental line added."
-msgstr "Рядок прокату додано."
-
-#. module: tool_rental
-#. odoo-python
-#: code:addons/tool_rental/models/rental_order.py:0
-msgid "Rental line updated."
-msgstr "Рядок прокату оновлено."
-
-#. module: tool_rental
-#. odoo-python
-#: code:addons/tool_rental/models/rental_order.py:0
-msgid "Rental line removed."
-msgstr "Рядок прокату видалено."
-
-#. module: tool_rental
-#. odoo-python
-#: code:addons/tool_rental/models/rental_order.py:0
-msgid "No tool"
-msgstr "Без інструмента"
-
-#. module: tool_rental
-#. odoo-python
-#: code:addons/tool_rental/models/rental_order.py:0
-msgid "Tool: %(tool)s; description: %(description)s; days: %(days)s; daily rate: %(rate)s"
-msgstr "Інструмент: %(tool)s; опис: %(description)s; днів: %(days)s; ставка за день: %(rate)s"
-
-#. module: tool_rental
-#. odoo-python
-#: code:addons/tool_rental/models/rental_order.py:0
-msgid "%(field)s: %(old)s → %(new)s"
-msgstr "%(field)s: %(old)s → %(new)s"
+msgid "Rental contract sequence is not configured."
+msgstr "Послідовність для договорів прокату не налаштована."
 
 #. module: tool_rental
 #. odoo-python
@@ -751,6 +842,24 @@ msgstr "Договори прокату потрібно створювати у
 #: model:mail.activity.type,summary:tool_rental.mail_activity_type_overdue_rental
 msgid "Rental is overdue"
 msgstr "Прокат прострочено"
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Rental line added."
+msgstr "Рядок прокату додано."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Rental line removed."
+msgstr "Рядок прокату видалено."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Rental line updated."
+msgstr "Рядок прокату оновлено."
 
 #. module: tool_rental
 #. odoo-python
@@ -779,7 +888,7 @@ msgstr "Рядки прокату можна переміщувати лише �
 #. module: tool_rental
 #: model:ir.model.constraint,message:tool_rental.constraint_tool_rental_order_rental_name_unique
 msgid "Rental reference must be unique."
-msgstr ""
+msgstr "Номер договору прокату має бути унікальним."
 
 #. module: tool_rental
 #. odoo-python
@@ -812,7 +921,7 @@ msgstr ""
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_webhook_log__result
 msgid "Result"
-msgstr ""
+msgstr "Результат"
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_order_form
@@ -829,7 +938,7 @@ msgstr "Повернення прокату"
 #. module: tool_rental
 #: model:ir.model,name:tool_rental.model_tool_rental_return_wizard
 msgid "Return Rental with Late Fee"
-msgstr ""
+msgstr "Повернення прокату зі штрафом"
 
 #. module: tool_rental
 #: model:ir.model.fields.selection,name:tool_rental.selection__tool_rental_order__state__returned
@@ -843,8 +952,9 @@ msgstr ""
 
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order__state
+#: model:ir.model.fields,field_description:tool_rental.field_tool_rental_order_line__order_state
 msgid "State"
-msgstr ""
+msgstr "Статус"
 
 #. module: tool_rental
 #: model:ir.model.fields,help:tool_rental.field_tool_rental_order__activity_state
@@ -861,6 +971,11 @@ msgid "Subtotal"
 msgstr "Сума рядка"
 
 #. module: tool_rental
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_webhook_log_search
+msgid "Succeeded"
+msgstr "Успішні"
+
+#. module: tool_rental
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
 msgid "The same tool cannot be issued by two selected contracts."
@@ -873,6 +988,8 @@ msgid "These tools are already rented: %s"
 msgstr "Ці інструменти вже видані: %s"
 
 #. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
 #: model:ir.model.fields.selection,name:tool_rental.selection__tool_rental_order_line__line_type__tool
 #: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_item_form
 msgid "Tool"
@@ -882,11 +999,9 @@ msgstr "Інструмент"
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
 msgid ""
-"Tool %(tool)s uses %(item_currency)s, but the contract uses %"
-"(order_currency)s."
-msgstr ""
-"Для інструменту %(tool)s використовується валюта %(item_currency)s, а для "
-"договору — %(order_currency)s."
+"Tool %(tool)s uses %(item_currency)s, but the contract uses "
+"%(order_currency)s."
+msgstr "Для інструменту %(tool)s використовується валюта %(item_currency)s, а для договору — %(order_currency)s."
 
 #. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.report_tool_rental_delivery_document
@@ -914,7 +1029,7 @@ msgstr "Рядок договору прокату"
 #. module: tool_rental
 #: model:ir.model.fields,field_description:tool_rental.field_res_config_settings__tool_rental_webhook_secret
 msgid "Tool Rental Payment Webhook Secret"
-msgstr ""
+msgstr "Секрет вебхука оплати прокату"
 
 #. module: tool_rental
 #. odoo-python
@@ -922,9 +1037,15 @@ msgstr ""
 msgid ""
 "Tool currency cannot be changed because existing rental contracts use "
 "another currency."
-msgstr ""
-"Не можна змінити валюту інструменту: її використовують наявні договори "
-"прокату."
+msgstr "Не можна змінити валюту інструменту: її використовують наявні договори прокату."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid ""
+"Tool: %(tool)s; description: %(description)s; days: %(days)s; daily rate: "
+"%(rate)s"
+msgstr "Інструмент: %(tool)s; опис: %(description)s; днів: %(days)s; ставка за день: %(rate)s"
 
 #. module: tool_rental
 #: model:ir.actions.act_window,name:tool_rental.action_tool_rental_items
@@ -937,17 +1058,22 @@ msgstr "Інструменти"
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_payment__transaction_id
 #: model:ir.model.fields,field_description:tool_rental.field_tool_rental_webhook_log__transaction_id
 msgid "Transaction"
-msgstr ""
+msgstr "Транзакція"
 
 #. module: tool_rental
 #: model:ir.model.constraint,message:tool_rental.constraint_tool_rental_payment_transaction_id_unique
 msgid "Transaction ID must be unique."
-msgstr ""
+msgstr "Ідентифікатор транзакції має бути унікальним."
 
 #. module: tool_rental
 #: model:ir.model.fields,help:tool_rental.field_tool_rental_order__activity_exception_decoration
 msgid "Type of the exception activity on record."
 msgstr ""
+
+#. module: tool_rental
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_item_search
+msgid "Unavailable"
+msgstr "Недоступні"
 
 #. module: tool_rental
 #. odoo-python
@@ -962,42 +1088,18 @@ msgid "Use the Return wizard to complete a return."
 msgstr "Для оформлення повернення скористайтеся майстром повернення."
 
 #. module: tool_rental
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_webhook_log_form
+msgid "Webhook Log"
+msgstr "Журнал вебхука"
+
+#. module: tool_rental
+#: model:ir.actions.act_window,name:tool_rental.action_tool_rental_webhook_logs
+#: model:ir.ui.menu,name:tool_rental.menu_tool_rental_webhook_logs
+#: model_terms:ir.ui.view,arch_db:tool_rental.view_tool_rental_webhook_log_list
+msgid "Webhook Logs"
+msgstr "Журнали вебхуків"
+
+#. module: tool_rental
 #: model_terms:ir.ui.view,arch_db:tool_rental.res_config_settings_view_form_tool_rental
 msgid "Webhook Secret"
 msgstr "Секрет вебхука"
-
-#~ msgid "Raw Transaction ID"
-#~ msgstr "Необроблений ідентифікатор транзакції"
-
-#~ msgid "Group By"
-#~ msgstr "Групувати за"
-
-#~ msgid "Rental users: own contracts"
-#~ msgstr "Користувачі прокату: власні договори"
-
-#~ msgid "Rental users: own contract lines"
-#~ msgstr "Користувачі прокату: рядки власних договорів"
-
-#~ msgid "Payment Configuration"
-#~ msgstr "Налаштування оплати"
-
-#~ msgid "Contract:"
-#~ msgstr "Договір:"
-
-#~ msgid "Status:"
-#~ msgstr "Статус:"
-
-#~ msgid "Customer:"
-#~ msgstr "Клієнт:"
-
-#~ msgid "Responsible:"
-#~ msgstr "Відповідальний:"
-
-#~ msgid "Issue Date:"
-#~ msgstr "Дата видачі:"
-
-#~ msgid "Planned Return:"
-#~ msgstr "Планове повернення:"
-
-#~ msgid "Total"
-#~ msgstr "Разом"
