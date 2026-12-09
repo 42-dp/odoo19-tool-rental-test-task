@@ -1,5 +1,6 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+from markupsafe import Markup, escape
 
 
 def _lock_issue_item_rows(cr, item_ids):
@@ -374,6 +375,28 @@ class ToolRentalOrderLine(models.Model):
     currency_id = fields.Many2one(related="order_id.currency_id", store=True, readonly=True)
     subtotal = fields.Monetary(compute="_compute_subtotal", store=True, currency_field="currency_id")
 
+    def _history_value(self, field_name):
+        self.ensure_one()
+        if field_name == "item_id":
+            return self.item_id.display_name if self.item_id else _("No tool")
+        return str(self[field_name])
+
+    def _post_history_message(self, title, details):
+        self.ensure_one()
+        self.order_id.message_post(body=Markup("<p><strong>%s</strong> %s</p>") % (
+            escape(title), escape(details),
+        ))
+
+    def _history_summary(self):
+        self.ensure_one()
+        return _(
+            "Tool: %(tool)s; description: %(description)s; days: %(days)s; daily rate: %(rate)s",
+            tool=self._history_value("item_id"),
+            description=self.description,
+            days=self.days,
+            rate=self.price_per_day,
+        )
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
@@ -403,6 +426,8 @@ class ToolRentalOrderLine(models.Model):
                 raise UserError(_("Rental lines can be added only to draft contracts."))
         lines = super().create(vals_list)
         lines.mapped("order_id").sudo()._touch_line_revision()
+        for line in lines:
+            line._post_history_message(_("Rental line added."), line._history_summary())
         return lines
 
     def write(self, vals):
@@ -418,6 +443,11 @@ class ToolRentalOrderLine(models.Model):
             # item refreshes the agreed description and daily-rate snapshot.
             item = self.env["tool.rental.item"].browse(vals["item_id"])
             vals.update({"description": item.name, "price_per_day": item.daily_rate})
+        tracked_fields = ("item_id", "description", "days", "price_per_day")
+        old_values = {
+            line.id: {field_name: line._history_value(field_name) for field_name in tracked_fields}
+            for line in self
+        }
         if vals.get("line_type") == "penalty":
             raise UserError(_("Penalty lines can only be added by the Return wizard."))
         if any(line.order_id.state != "draft" for line in self):
@@ -426,6 +456,24 @@ class ToolRentalOrderLine(models.Model):
             raise UserError(_("Rental lines can be moved only between draft contracts."))
         result = super().write(vals)
         orders.sudo()._touch_line_revision()
+        field_labels = {
+            "item_id": _("Tool"),
+            "description": _("Description"),
+            "days": _("Days"),
+            "price_per_day": _("Price Per Day"),
+        }
+        for line in self:
+            changes = []
+            for field_name in tracked_fields:
+                old_value = old_values[line.id][field_name]
+                new_value = line._history_value(field_name)
+                if old_value != new_value:
+                    changes.append(_(
+                        "%(field)s: %(old)s → %(new)s",
+                        field=field_labels[field_name], old=old_value, new=new_value,
+                    ))
+            if changes:
+                line._post_history_message(_("Rental line updated."), "; ".join(changes))
         return result
 
     def unlink(self):
@@ -435,8 +483,13 @@ class ToolRentalOrderLine(models.Model):
         self.invalidate_recordset(["order_id"])
         if any(line.order_id.state != "draft" for line in self):
             raise UserError(_("Rental lines can be deleted only from draft contracts."))
+        removed_lines = [(line.order_id, line._history_summary()) for line in self]
         result = super().unlink()
         orders._touch_line_revision()
+        for order, details in removed_lines:
+            order.message_post(body=Markup("<p><strong>%s</strong> %s</p>") % (
+                escape(_("Rental line removed.")), escape(details),
+            ))
         return result
 
     @api.depends("days", "price_per_day")

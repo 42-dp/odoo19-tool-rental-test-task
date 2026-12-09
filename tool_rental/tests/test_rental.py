@@ -86,6 +86,31 @@ class TestToolRental(TransactionCase):
         order = self._make_order("total")
         self.assertEqual(order.amount_total, 20)
 
+    def test_rental_line_create_update_and_delete_are_recorded_in_chatter(self):
+        order = self._make_order("line-history")
+        line = order.line_ids
+        previous_message_ids = set(order.message_ids.ids)
+
+        line.write({
+            "description": "Chatter Drill Adjusted",
+            "days": 4,
+            "price_per_day": 15,
+        })
+        order.invalidate_recordset(["message_ids"])
+        update_messages = order.message_ids.filtered(lambda message: message.id not in previous_message_ids)
+        self.assertTrue(any(
+            "Rotary Hammer line-history" in message.body
+            and "Chatter Drill Adjusted" in message.body
+            and "15" in message.body
+            for message in update_messages
+        ))
+
+        previous_message_ids = set(order.message_ids.ids)
+        line.unlink()
+        order.invalidate_recordset(["message_ids"])
+        removal_messages = order.message_ids.filtered(lambda message: message.id not in previous_message_ids)
+        self.assertTrue(any("Chatter Drill Adjusted" in message.body for message in removal_messages))
+
     def test_copy_paid_contract_starts_as_draft_without_generated_penalties(self):
         source = self._make_order("copy-paid", days=2)
         source.write({

@@ -702,6 +702,42 @@ msgstr "Номер договору прокату змінювати не мо�
 #. module: tool_rental
 #. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
+msgid "Rental line added."
+msgstr "Рядок прокату додано."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Rental line updated."
+msgstr "Рядок прокату оновлено."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Rental line removed."
+msgstr "Рядок прокату видалено."
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "No tool"
+msgstr "Без інструмента"
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "Tool: %(tool)s; description: %(description)s; days: %(days)s; daily rate: %(rate)s"
+msgstr "Інструмент: %(tool)s; опис: %(description)s; днів: %(days)s; ставка за день: %(rate)s"
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
+msgid "%(field)s: %(old)s → %(new)s"
+msgstr "%(field)s: %(old)s → %(new)s"
+
+#. module: tool_rental
+#. odoo-python
+#: code:addons/tool_rental/models/rental_order.py:0
 msgid "Rental contracts must be created in draft state."
 msgstr "Договори прокату потрібно створювати у статусі чернетки."
 
