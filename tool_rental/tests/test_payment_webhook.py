@@ -5,10 +5,12 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from datetime import timedelta
+from decimal import Decimal
 
 import requests
 from odoo import SUPERUSER_ID, api, fields
 from odoo.tests import HttpCase, tagged
+from ..controllers.payment_webhook import _currency_amounts_equal
 
 
 @tagged("post_install", "-at_install")
@@ -196,6 +198,17 @@ class TestToolRentalPaymentWebhook(HttpCase):
         ], limit=1)
         self.assertTrue(raw_id_log)
         self.assertFalse(raw_id_log.transaction_id)
+
+    def test_large_webhook_amounts_are_compared_without_float_conversion(self):
+        currency = self.order.currency_id
+        self.assertFalse(_currency_amounts_equal(
+            Decimal("999999999999999.98"),
+            Decimal("999999999999999.97"),
+            currency,
+        ))
+        self.assertTrue(_currency_amounts_equal(
+            Decimal("50.000"), Decimal("50.00"), currency
+        ))
 
     def test_webhook_amount_must_match_currency_precision(self):
         base_body = self._payload()

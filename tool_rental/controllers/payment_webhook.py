@@ -2,7 +2,7 @@ import hashlib
 import hmac
 import json
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from psycopg2.errors import UniqueViolation
 
@@ -16,6 +16,13 @@ def _amount_has_currency_precision(amount, currency):
         return amount.quantize(quantum) == amount
     except InvalidOperation:
         return False
+
+
+def _currency_amounts_equal(left, right, currency):
+    rounding = Decimal(str(currency.rounding))
+    left_rounded = (left / rounding).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * rounding
+    right_rounded = (right / rounding).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * rounding
+    return left_rounded == right_rounded
 
 
 class ToolRentalPaymentWebhook(http.Controller):
@@ -103,7 +110,9 @@ class ToolRentalPaymentWebhook(http.Controller):
                 payment.order_id.name == order_ref
                 and payment.currency_id.name == payload["currency"]
                 and _amount_has_currency_precision(incoming_amount, payment.currency_id)
-                and payment.currency_id.compare_amounts(float(incoming_amount), payment.amount) == 0
+                and _currency_amounts_equal(
+                    incoming_amount, Decimal(str(payment.amount)), payment.currency_id
+                )
                 and payload["status"] == "success"
             )
             return respond(200, "duplicate") if same_payload else respond(422, "transaction_id_conflict")
@@ -120,7 +129,9 @@ class ToolRentalPaymentWebhook(http.Controller):
             return respond(422, "amount_or_currency_mismatch")
         if (
             not _amount_has_currency_precision(incoming_amount, order.currency_id)
-            or order.currency_id.compare_amounts(float(incoming_amount), order.amount_total) != 0
+            or not _currency_amounts_equal(
+                incoming_amount, Decimal(str(order.amount_total)), order.currency_id
+            )
         ):
             return respond(422, "amount_or_currency_mismatch")
         if payload["status"] != "success":
@@ -142,7 +153,7 @@ class ToolRentalPaymentWebhook(http.Controller):
                 payments.create({
                     "transaction_id": transaction_id,
                     "order_id": order.id,
-                    "amount": float(incoming_amount),
+                    "amount": incoming_amount,
                     "currency_id": order.currency_id.id,
                 })
         except UniqueViolation:
