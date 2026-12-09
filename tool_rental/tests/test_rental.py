@@ -434,6 +434,25 @@ class TestToolRental(TransactionCase):
             ("id", "=", other_order.id),
         ]).ids)
 
+    def test_manager_in_both_groups_can_read_other_users_orders_and_lines(self):
+        combined_user = self.env["res.users"].create({
+            "name": "Combined Rental Manager", "login": "combined_rental_manager",
+        })
+        user_group = self.env.ref("tool_rental.group_tool_rental_user")
+        manager_group = self.env.ref("tool_rental.group_tool_rental_manager")
+        user_group.write({"user_ids": [(4, combined_user.id)]})
+        manager_group.write({"user_ids": [(4, combined_user.id)]})
+        another_responsible_order = self._make_order("combined-manager-visibility")
+
+        visible_order = self.env["tool.rental.order"].with_user(combined_user).search([
+            ("id", "=", another_responsible_order.id),
+        ])
+        visible_line = self.env["tool.rental.order.line"].with_user(combined_user).search([
+            ("order_id", "=", another_responsible_order.id),
+        ])
+        self.assertEqual(visible_order, another_responsible_order)
+        self.assertEqual(visible_line, another_responsible_order.line_ids)
+
     def test_client_context_cannot_add_penalty_to_paid_contract(self):
         user = self.env["res.users"].create({
             "name": "Penalty Attack User", "login": "penalty_attack_user",
@@ -507,7 +526,7 @@ class TestToolRental(TransactionCase):
     def test_return_wizard_adds_late_penalty(self):
         order = self._make_order("late", days=2)
         order.action_rent()
-        order.sudo().write({"state": "paid"})
+        order.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
         # A later catalog price change must not alter this contract's agreed penalty rate.
         self.item.daily_rate = 100
         actual_date = order.planned_return_date + timedelta(days=2)
