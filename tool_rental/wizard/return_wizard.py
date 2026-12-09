@@ -1,4 +1,4 @@
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
 
@@ -10,6 +10,7 @@ class ToolRentalReturnWizard(models.TransientModel):
     actual_return_date = fields.Date(required=True, default=fields.Date.context_today)
     overdue_days = fields.Integer(compute="_compute_overdue_days")
 
+    @api.depends("actual_return_date", "order_id.planned_return_date")
     def _compute_overdue_days(self):
         for wizard in self:
             wizard.overdue_days = max(

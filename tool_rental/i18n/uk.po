@@ -28,6 +28,9 @@ msgstr "Оброблений платіж за прокат"
 msgid "Payment Webhook Request Log"
 msgstr "Журнал запитів вебхука оплати"
 
+msgid "Raw Transaction ID"
+msgstr "Необроблений ідентифікатор транзакції"
+
 msgid "Name"
 msgstr "Назва"
 
@@ -175,6 +178,9 @@ msgstr "Договори прокату потрібно створювати у
 msgid "Rental lines can be changed only in draft contracts."
 msgstr "Рядки прокату можна змінювати лише в договорах-чернетках."
 
+msgid "Rental lines can be moved only between draft contracts."
+msgstr "Рядки прокату можна переміщувати лише між договорами-чернетками."
+
 msgid "Invalid rental status transition: %(old)s → %(new)s"
 msgstr "Недопустимий перехід статусу прокату: %(old)s → %(new)s"
 
@@ -225,6 +231,12 @@ msgstr "Рядок штрафу не може посилатися на інст
 
 msgid "A tool can appear only once on a rental contract."
 msgstr "Інструмент може бути вказаний у договорі лише один раз."
+
+msgid "Tool %(tool)s uses %(item_currency)s, but the contract uses %(order_currency)s."
+msgstr "Для інструменту %(tool)s використовується валюта %(item_currency)s, а для договору — %(order_currency)s."
+
+msgid "Tool currency cannot be changed because existing rental contracts use another currency."
+msgstr "Не можна змінити валюту інструменту: її використовують наявні договори прокату."
 
 msgid "Actual return date cannot be before issue date."
 msgstr "Фактична дата повернення не може бути раніше дати видачі."

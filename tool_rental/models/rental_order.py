@@ -330,6 +330,14 @@ class ToolRentalOrderLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get("line_type", "tool") != "tool" or not vals.get("item_id"):
+                continue
+            item = self.env["tool.rental.item"].browse(vals["item_id"])
+            if "description" not in vals:
+                vals["description"] = item.name
+            if "price_per_day" not in vals:
+                vals["price_per_day"] = item.daily_rate
         order_ids = sorted({vals["order_id"] for vals in vals_list if vals.get("order_id")})
         orders = self.env["tool.rental.order"].browse(order_ids)
         orders._lock_workflow_rows()

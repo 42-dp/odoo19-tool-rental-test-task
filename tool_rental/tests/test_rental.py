@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from odoo import fields
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase
 
 
@@ -37,8 +37,23 @@ class TestToolRental(TransactionCase):
         order = self._make_order("total")
         self.assertEqual(order.amount_total, 20)
 
+    def test_order_line_defaults_are_applied_server_side(self):
+        order = self.env["tool.rental.order"].create({
+            "partner_id": self.partner.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+        })
+        line = self.env["tool.rental.order.line"].create({
+            "order_id": order.id,
+            "item_id": self.item.id,
+            "days": 2,
+        })
+        self.assertEqual(line.description, self.item.name)
+        self.assertEqual(line.price_per_day, self.item.daily_rate)
+
     def test_partner_rental_smart_button_count_and_domain(self):
         first = self._make_order("partner-button-one")
+        self.assertEqual(self.partner.rental_order_count, 1)
         self._make_order("partner-button-two")
         self.assertEqual(self.partner.rental_order_count, 2)
         action = self.partner.action_view_rental_orders()
@@ -223,6 +238,41 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(UserError):
             order_two.action_rent()
 
+    def test_rental_user_and_manager_permissions(self):
+        user = self.env["res.users"].create({
+            "name": "Rental Access User", "login": "rental_access_user",
+        })
+        self.env.ref("tool_rental.group_tool_rental_user").write({
+            "user_ids": [(4, user.id)],
+        })
+        own_order = self.env["tool.rental.order"].with_user(user).create({
+            "partner_id": self.partner.id,
+            "user_id": user.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": self.item.id, "days": 2,
+            })],
+        })
+        other_order = self._make_order("hidden-from-rental-user")
+        orders = self.env["tool.rental.order"].with_user(user).search([
+            ("id", "in", [own_order.id, other_order.id]),
+        ])
+        self.assertEqual(orders.ids, [own_order.id])
+        with self.assertRaises(UserError):
+            own_order.action_cancel()
+        with self.assertRaises(AccessError):
+            own_order.unlink()
+
+        manager = self.env.ref("base.user_admin")
+        own_order.with_user(manager).action_cancel()
+        self.assertEqual(own_order.state, "cancelled")
+        own_order.with_user(manager).unlink()
+        self.assertFalse(own_order.exists())
+        self.assertIn(other_order.id, self.env["tool.rental.order"].with_user(manager).search([
+            ("id", "=", other_order.id),
+        ]).ids)
+
     def test_client_context_cannot_add_penalty_to_paid_contract(self):
         user = self.env["res.users"].create({
             "name": "Penalty Attack User", "login": "penalty_attack_user",
@@ -302,8 +352,11 @@ class TestToolRental(TransactionCase):
         actual_date = order.planned_return_date + timedelta(days=2)
         wizard = self.env["tool.rental.return.wizard"].create({
             "order_id": order.id,
-            "actual_return_date": actual_date,
+            "actual_return_date": order.planned_return_date + timedelta(days=1),
         })
+        self.assertEqual(wizard.overdue_days, 1)
+        wizard.actual_return_date = actual_date
+        self.assertEqual(wizard.overdue_days, 2)
         wizard.action_apply()
         penalties = order.line_ids.filtered(lambda line: line.line_type == "penalty")
         self.assertEqual(len(penalties), 1)
@@ -311,6 +364,9 @@ class TestToolRental(TransactionCase):
         self.assertEqual(penalties.price_per_day, 15)
         self.assertEqual(order.amount_total, 50)
         self.assertEqual(order.state, "returned")
+        with self.assertRaises(UserError):
+            wizard.action_apply()
+        self.assertEqual(len(order.line_ids.filtered(lambda line: line.line_type == "penalty")), 1)
 
     def test_tool_currency_must_match_contract_currency(self):
         other_currency = self.env["res.currency"].with_context(active_test=False).search([

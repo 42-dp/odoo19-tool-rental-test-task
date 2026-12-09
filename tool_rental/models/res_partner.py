@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ResPartner(models.Model):
@@ -7,6 +7,7 @@ class ResPartner(models.Model):
     rental_order_ids = fields.One2many("tool.rental.order", "partner_id", string="Rentals")
     rental_order_count = fields.Integer(compute="_compute_rental_order_count")
 
+    @api.depends("rental_order_ids")
     def _compute_rental_order_count(self):
         grouped_counts = self.env["tool.rental.order"]._read_group(
             [("partner_id", "in", self.ids)], ["partner_id"], ["__count"]
