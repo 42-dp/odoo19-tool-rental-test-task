@@ -64,16 +64,32 @@ pre-commit run --all-files
 
 Задайте секрет в **Settings → Tool Rental → Payment Webhook → Webhook Secret**. Он хранится в параметре конфигурации Odoo `tool_rental.webhook_secret`; в исходниках секрета нет. Сервис принимает обычный JSON на `POST /tool_rental/webhook/payment` через nginx. Подпись — lowercase hex HMAC-SHA256 от байтов тела запроса в заголовке `X-Signature`.
 
-Пример на Bash (требуется `openssl`); тело для подписи и отправки сохраняется неизменным:
+### Ручная проверка на чистой базе
+
+1. В **Tool Rental → Tools** создайте инструмент с дневной ставкой, затем в **Contracts** создайте договор: выберите клиента и инструмент, укажите количество дней, сохраните договор и нажмите **Issue**. Скопируйте номер договора и точную сумму из поля **Amount Total**.
+2. В **Settings → Tool Rental → Payment Webhook → Webhook Secret** задайте секрет. В терминале укажите то же значение в `WEBHOOK_SECRET`.
+3. Подставьте номер договора и сумму в пример ниже. Сумма должна совпадать с договором, валюта — `UAH`. Для примера предполагается договор на `5.00` грн.
+
+Требуется Bash, `curl`, `openssl` и `awk`. Подпись считается от точных байтов `body`, поэтому после его изменения нужно пересчитать `signature`:
 
 ```sh
-body='{"order_ref":"RENT/2026/0001","amount":1500.00,"currency":"UAH","status":"success","transaction_id":"tx_8f3a21"}'
+WEBHOOK_SECRET='replace-with-the-same-secret-configured-in-Odoo'
+ORDER_REF='RENT/2026/0001'
+AMOUNT='5.00'
+TRANSACTION_ID='manual-payment-001'
+
+body=$(printf '{"order_ref":"%s","amount":%s,"currency":"UAH","status":"success","transaction_id":"%s"}' \
+  "$ORDER_REF" "$AMOUNT" "$TRANSACTION_ID")
 signature=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" -hex | awk '{print $NF}')
 curl -i -X POST "http://localhost:8080/tool_rental/webhook/payment" \
   -H 'Content-Type: application/json' \
   -H "X-Signature: $signature" \
   --data-binary "$body"
 ```
+
+Успешный запрос вернёт `200` и `{"result": "paid"}`. Обновите договор в Odoo: состояние станет **Paid**, а в chatter появится сообщение об оплате. Повторите тот же запрос без изменений — он вернёт `200` и `{"result": "duplicate"}`, не создавая второй платёж.
+
+Для проверки ошибок до успешной оплаты можно заменить заголовок `X-Signature` на `bad` — сервер вернёт `401`. Чтобы получить `422` из-за суммы, укажите неверное значение `AMOUNT`, заново сформируйте `body` и `signature` и отправьте запрос до успешной оплаты. Для следующей проверки правильной суммы используйте тот же договор и ID транзакции: отклонённая проверка не записывает платёж.
 
 Неверная подпись возвращает `401`, неизвестный договор — `404`, несовпадение суммы или валюты — `422`. Повторный `transaction_id` с идентичным содержимым идемпотентен; если повтор использует тот же ID с другой суммой, валютой или договором, сервер возвращает `422`. ID длиннее 255 символов отклоняются, а не обрезаются. Блокировки транзакции и договора сериализуют повторные/параллельные оплаты. Результат каждого запроса попадает в журнал вебхуков; успешно обработанный платёж переводит активный договор в `paid` и добавляет сообщение в chatter.
 
