@@ -70,6 +70,10 @@ class TestToolRental(TransactionCase):
         def cleanup():
             with self.registry.cursor() as cursor:
                 env = api.Environment(cursor, SUPERUSER_ID, {})
+                cursor.execute(
+                    "UPDATE tool_rental_order SET state = 'draft' WHERE id = ANY(%s)",
+                    [fixture["order_ids"]],
+                )
                 env["tool.rental.order"].browse(fixture["order_ids"]).exists().unlink()
                 env["tool.rental.item"].browse(fixture["item_id"]).exists().unlink()
                 env["res.partner"].browse(fixture["partner_id"]).exists().unlink()
@@ -365,8 +369,10 @@ class TestToolRental(TransactionCase):
         })
         cancelled_order.action_rent()
         cancelled_order._cron_mark_overdue()
-        cancelled_order.with_user(self.env.ref("base.user_admin")).action_cancel()
-        self.assertFalse(cancelled_order.activity_ids.filtered(
+        with self.assertRaises(UserError):
+            cancelled_order.with_user(self.env.ref("base.user_admin")).action_cancel()
+        self.assertEqual(cancelled_order.state, "rented")
+        self.assertTrue(cancelled_order.activity_ids.filtered(
             lambda activity: activity.activity_type_id == overdue_type
         ))
 
@@ -441,14 +447,21 @@ class TestToolRental(TransactionCase):
             issued_line.unlink()
         with self.assertRaises(UserError):
             own_order.action_cancel()
-        with self.assertRaises(AccessError):
+        with self.assertRaises(UserError):
             own_order.unlink()
 
         manager = self.env.ref("base.user_admin")
-        own_order.with_user(manager).action_cancel()
-        self.assertEqual(own_order.state, "cancelled")
-        own_order.with_user(manager).unlink()
-        self.assertFalse(own_order.exists())
+        with self.assertRaises(UserError):
+            own_order.with_user(manager).action_cancel()
+        with self.assertRaises(UserError):
+            own_order.with_user(manager).unlink()
+        self.assertEqual(own_order.state, "rented")
+        draft_cancel_order = self._make_order("manager-cancel-draft")
+        draft_cancel_order.with_user(manager).action_cancel()
+        self.assertEqual(draft_cancel_order.state, "cancelled")
+        draft_order = self._make_order("manager-delete-draft")
+        draft_order.with_user(manager).unlink()
+        self.assertFalse(draft_order.exists())
         self.assertIn(other_order.id, self.env["tool.rental.order"].with_user(manager).search([
             ("id", "=", other_order.id),
         ]).ids)
@@ -629,11 +642,23 @@ class TestToolRental(TransactionCase):
 
     def test_return_wizard_adds_late_penalty(self):
         order = self._make_order("late", days=2)
+        order.write({
+            "date_issue": fields.Date.today() - timedelta(days=5),
+            "planned_return_date": fields.Date.today() - timedelta(days=2),
+        })
         order.action_rent()
         order.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
         # A later catalog price change must not alter this contract's agreed penalty rate.
         self.item.daily_rate = 100
         actual_date = order.planned_return_date + timedelta(days=2)
+        future_wizard = self.env["tool.rental.return.wizard"].create({
+            "order_id": order.id,
+            "actual_return_date": fields.Date.today() + timedelta(days=1),
+        })
+        with self.assertRaises(UserError):
+            future_wizard.action_apply()
+        self.assertEqual(order.state, "paid")
+        self.assertFalse(order.line_ids.filtered(lambda line: line.line_type == "penalty"))
         wizard = self.env["tool.rental.return.wizard"].create({
             "order_id": order.id,
             "actual_return_date": order.planned_return_date + timedelta(days=1),

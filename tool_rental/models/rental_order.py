@@ -155,7 +155,7 @@ class ToolRentalOrder(models.Model):
         if target_state:
             allowed = {
                 "draft": {"rented", "cancelled"},
-                "rented": {"paid", "cancelled"},
+                "rented": {"paid"},
                 "paid": {"returned"},
                 "returned": set(),
                 "cancelled": set(),
@@ -325,10 +325,16 @@ class ToolRentalOrder(models.Model):
             raise UserError(_("Only rental managers can cancel contracts."))
         self._lock_workflow_rows()
         for order in self:
-            if order.state not in ("draft", "rented"):
-                raise UserError(_("Only draft or rented contracts can be cancelled."))
+            if order.state != "draft":
+                raise UserError(_("Only draft contracts can be cancelled."))
         self.sudo().with_context(tool_rental_manager_cancel=True).write({"state": "cancelled"})
         return True
+
+    def unlink(self):
+        self._lock_workflow_rows()
+        if any(order.state != "draft" for order in self):
+            raise UserError(_("Only draft contracts can be deleted."))
+        return super().unlink()
 
     @api.model
     def _cron_mark_overdue(self):
@@ -400,12 +406,18 @@ class ToolRentalOrderLine(models.Model):
         return lines
 
     def write(self, vals):
+        vals = dict(vals)
         order_ids = set(self.mapped("order_id").ids)
         if vals.get("order_id"):
             order_ids.add(vals["order_id"])
         orders = self.env["tool.rental.order"].browse(sorted(order_ids))
         orders._lock_workflow_rows()
         self.invalidate_recordset(["order_id", "item_id", "line_type"])
+        if vals.get("item_id") and any(line.item_id.id != vals["item_id"] for line in self):
+            # Match the UI onchange for RPC/import writes: changing the catalog
+            # item refreshes the agreed description and daily-rate snapshot.
+            item = self.env["tool.rental.item"].browse(vals["item_id"])
+            vals.update({"description": item.name, "price_per_day": item.daily_rate})
         if vals.get("line_type") == "penalty":
             raise UserError(_("Penalty lines can only be added by the Return wizard."))
         if any(line.order_id.state != "draft" for line in self):

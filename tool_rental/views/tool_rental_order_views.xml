@@ -40,7 +40,7 @@
                 <header>
                     <button name="action_rent" type="object" string="Issue" class="oe_highlight" invisible="state != 'draft'"/>
                     <button name="action_open_return_wizard" type="object" string="Return" class="oe_highlight" invisible="state != 'paid'"/>
-                    <button name="action_cancel" type="object" string="Cancel" groups="tool_rental.group_tool_rental_manager" invisible="state not in ('draft', 'rented')"/>
+                    <button name="action_cancel" type="object" string="Cancel" groups="tool_rental.group_tool_rental_manager" invisible="state != 'draft'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,rented,paid,returned,cancelled"/>
                 </header>
                 <sheet>
