@@ -119,6 +119,21 @@ class TestToolRental(TransactionCase):
         self.assertEqual(line.description, self.item.name)
         self.assertEqual(line.price_per_day, self.item.daily_rate)
 
+    def test_changing_tool_refreshes_line_description_and_rate_snapshot(self):
+        replacement_item = self.env["tool.rental.item"].create({
+            "name": "Replacement Circular Saw",
+            "inventory_number": "REPLACEMENT-SAW",
+            "daily_rate": 35,
+        })
+        order = self._make_order("tool-switch")
+        line = order.line_ids
+
+        line.write({"item_id": replacement_item.id})
+
+        self.assertEqual(line.item_id, replacement_item)
+        self.assertEqual(line.description, replacement_item.name)
+        self.assertEqual(line.price_per_day, replacement_item.daily_rate)
+
     def test_partner_rental_smart_button_count_and_domain(self):
         first = self._make_order("partner-button-one")
         self.assertEqual(self.partner.rental_order_count, 1)
