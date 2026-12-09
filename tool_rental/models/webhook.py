@@ -24,6 +24,7 @@ class ToolRentalWebhookLog(models.Model):
 
     received_at = fields.Datetime(required=True, default=fields.Datetime.now, index=True)
     transaction_id = fields.Char(index=True)
+    transaction_id_raw = fields.Text(string="Raw Transaction ID")
     order_ref = fields.Char()
     result = fields.Char(required=True, index=True)
     http_status = fields.Integer(required=True)

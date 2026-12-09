@@ -82,10 +82,21 @@ class TestToolRentalPaymentWebhook(HttpCase):
         self.assertEqual(self.env["tool.rental.payment"].search_count([
             ("transaction_id", "=", self.transaction_id),
         ]), 1)
+        self.order.invalidate_recordset(["message_ids"])
+        self.assertTrue(self.order.message_ids.filtered(
+            lambda message: "Payment received via webhook" in message.body
+        ))
 
     def test_invalid_signature_is_rejected_without_payment(self):
         response = self._send("0" * 64)
-        self.assertEqual(response.status_code, 401)
+        non_ascii_signature = self._send("é")
+        self.assertEqual([response.status_code, non_ascii_signature.status_code], [401, 401])
+        log_model = self.env["tool.rental.webhook.log"].sudo()
+        log_model.invalidate_model()
+        self.assertGreaterEqual(log_model.search_count([
+            ("transaction_id", "=", self.transaction_id),
+            ("result", "=", "invalid_signature"),
+        ]), 2)
         self.order.invalidate_recordset(["state"])
         self.assertEqual(self.order.state, "rented")
 
@@ -132,6 +143,33 @@ class TestToolRentalPaymentWebhook(HttpCase):
             ("order_id", "=", self.order.id),
         ]), 1)
 
+    def test_concurrent_delivery_of_same_transaction_is_idempotent(self):
+        transaction_id = "same-parallel-%s" % self.order.id
+        body = self._payload(transaction_id=transaction_id)
+        signature = hmac.new(self.secret.encode(), body, hashlib.sha256).hexdigest()
+        barrier = Barrier(2)
+
+        def send():
+            barrier.wait(timeout=10)
+            with requests.Session() as session:
+                response = session.post(
+                    self.base_url() + "/tool_rental/webhook/payment",
+                    data=body,
+                    headers={"Content-Type": "application/json", "X-Signature": signature},
+                    cookies=self.opener.cookies,
+                    timeout=30,
+                )
+            return response.status_code
+
+        with self.allow_requests(all_requests=True):
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                statuses = list(executor.map(lambda _index: send(), range(2)))
+
+        self.assertEqual(statuses, [200, 200])
+        self.assertEqual(self.env["tool.rental.payment"].sudo().search_count([
+            ("transaction_id", "=", transaction_id),
+        ]), 1)
+
     def test_reused_transaction_id_with_changed_amount_is_rejected(self):
         first = self._send(self._signature())
         self.assertEqual(first.status_code, 200)
@@ -151,6 +189,34 @@ class TestToolRentalPaymentWebhook(HttpCase):
         self.assertFalse(self.env["tool.rental.payment"].search([
             ("transaction_id", "=", long_transaction_id[:255]),
         ]))
+        log_model = self.env["tool.rental.webhook.log"].sudo()
+        log_model.invalidate_model()
+        raw_id_log = log_model.search([
+            ("transaction_id_raw", "=", long_transaction_id),
+        ], limit=1)
+        self.assertTrue(raw_id_log)
+        self.assertFalse(raw_id_log.transaction_id)
+
+    def test_webhook_amount_must_match_currency_precision(self):
+        base_body = self._payload()
+        excessive_precision_body = base_body.replace(b'"amount":50.0', b'"amount":50.001')
+        excessive_precision_signature = hmac.new(
+            self.secret.encode(), excessive_precision_body, hashlib.sha256
+        ).hexdigest()
+        excessive_precision = self._send_raw(
+            excessive_precision_body, excessive_precision_signature
+        )
+        self.assertEqual(excessive_precision.status_code, 422)
+        self.assertEqual(self.env["tool.rental.payment"].sudo().search_count([
+            ("order_id", "=", self.order.id),
+        ]), 0)
+
+        trailing_zero_body = base_body.replace(b'"amount":50.0', b'"amount":50.000')
+        trailing_zero_signature = hmac.new(
+            self.secret.encode(), trailing_zero_body, hashlib.sha256
+        ).hexdigest()
+        trailing_zero = self._send_raw(trailing_zero_body, trailing_zero_signature)
+        self.assertEqual(trailing_zero.status_code, 200)
 
     def test_not_found_amount_currency_and_malformed_requests_are_logged(self):
         log_model = self.env["tool.rental.webhook.log"].sudo()
@@ -177,13 +243,16 @@ class TestToolRentalPaymentWebhook(HttpCase):
         malformed_body = b'{"order_ref":'
         malformed_signature = hmac.new(self.secret.encode(), malformed_body, hashlib.sha256).hexdigest()
         malformed = self._send_raw(malformed_body, malformed_signature)
+        deeply_nested_body = b"[" * 10_000 + b"]" * 10_000
+        deeply_nested = self._send_raw(deeply_nested_body, "")
 
         self.assertEqual([unknown.status_code, wrong_amount.status_code,
-                          wrong_currency.status_code, malformed.status_code], [404, 422, 422, 422])
+                          wrong_currency.status_code, malformed.status_code,
+                          deeply_nested.status_code], [404, 422, 422, 422, 401])
         log_model.invalidate_model()
         new_logs = log_model.search([("id", ">", last_log_id)])
-        self.assertEqual(len(new_logs), 4)
-        self.assertEqual(set(new_logs.mapped("http_status")), {404, 422})
+        self.assertEqual(len(new_logs), 5)
+        self.assertEqual(set(new_logs.mapped("http_status")), {401, 404, 422})
         self.assertEqual(self.env["tool.rental.payment"].sudo().search_count([
             ("order_id", "=", self.order.id),
         ]), 0)

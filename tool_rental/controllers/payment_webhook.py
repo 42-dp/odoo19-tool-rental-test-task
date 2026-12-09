@@ -1,12 +1,21 @@
 import hashlib
 import hmac
 import json
+import re
 from decimal import Decimal, InvalidOperation
 
 from psycopg2.errors import UniqueViolation
 
 from odoo import _, http
 from odoo.http import request
+
+
+def _amount_has_currency_precision(amount, currency):
+    quantum = Decimal(1).scaleb(-currency.decimal_places)
+    try:
+        return amount.quantize(quantum) == amount
+    except InvalidOperation:
+        return False
 
 
 class ToolRentalPaymentWebhook(http.Controller):
@@ -23,16 +32,18 @@ class ToolRentalPaymentWebhook(http.Controller):
             payload = json.loads(raw_body)
             if not isinstance(payload, dict):
                 payload = {}
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             payload = {}
         transaction_id = payload.get("transaction_id")
         order_ref = payload.get("order_ref")
+        raw_transaction_id = transaction_id if isinstance(transaction_id, str) else False
 
         def respond(status, result, detail=None):
             # The endpoint is public by design; sudo is limited to recording the audit log and processing
             # a payment only after its raw-body HMAC has been verified.
             request.env["tool.rental.webhook.log"].sudo().create({
                 "transaction_id": transaction_id if isinstance(transaction_id, str) and len(transaction_id) <= 255 else False,
+                "transaction_id_raw": raw_transaction_id,
                 "order_ref": order_ref if isinstance(order_ref, str) and len(order_ref) <= 255 else False,
                 "result": result,
                 "http_status": status,
@@ -49,7 +60,11 @@ class ToolRentalPaymentWebhook(http.Controller):
         signature = request.httprequest.headers.get("X-Signature", "")
         secret = request.env["ir.config_parameter"].sudo().get_param("tool_rental.webhook_secret", "")
         expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest() if secret else ""
-        if not signature or not expected or not hmac.compare_digest(signature.lower(), expected):
+        if (
+            not re.fullmatch(r"[0-9a-fA-F]{64}", signature)
+            or not expected
+            or not hmac.compare_digest(signature.lower(), expected)
+        ):
             return respond(401, "invalid_signature")
 
         if (
@@ -87,6 +102,7 @@ class ToolRentalPaymentWebhook(http.Controller):
             same_payload = (
                 payment.order_id.name == order_ref
                 and payment.currency_id.name == payload["currency"]
+                and _amount_has_currency_precision(incoming_amount, payment.currency_id)
                 and payment.currency_id.compare_amounts(float(incoming_amount), payment.amount) == 0
                 and payload["status"] == "success"
             )
@@ -102,7 +118,10 @@ class ToolRentalPaymentWebhook(http.Controller):
             return respond(404, "order_not_found")
         if order.currency_id.name != payload["currency"]:
             return respond(422, "amount_or_currency_mismatch")
-        if order.currency_id.compare_amounts(float(incoming_amount), order.amount_total) != 0:
+        if (
+            not _amount_has_currency_precision(incoming_amount, order.currency_id)
+            or order.currency_id.compare_amounts(float(incoming_amount), order.amount_total) != 0
+        ):
             return respond(422, "amount_or_currency_mismatch")
         if payload["status"] != "success":
             return respond(200, "payment_not_successful")
