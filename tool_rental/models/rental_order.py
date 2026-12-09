@@ -335,6 +335,7 @@ class ToolRentalOrder(models.Model):
         today = fields.Date.context_today(self)
         orders = self.sudo().search([
             ("planned_return_date", "<", today),
+            ("state", "in", ("rented", "paid")),
         ])
         orders._lock_workflow_rows()
         orders = orders.filtered(lambda order: order.state in ("rented", "paid"))
