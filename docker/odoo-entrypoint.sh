@@ -67,8 +67,13 @@ if [ "$database_state" = "other" ]; then
 fi
 
 if [ "$database_state" = "missing" ] || [ "$database_state" = "empty" ]; then
-    /entrypoint.sh odoo db init "$ODOO_DB_NAME" --force \
-        --country "$ODOO_DEFAULT_COUNTRY" --language "$ODOO_DEFAULT_LANGUAGE"
+    if [ "${INSTALL_DEMO_DATA:-false}" = "true" ]; then
+        /entrypoint.sh odoo db init "$ODOO_DB_NAME" --force --with-demo \
+            --country "$ODOO_DEFAULT_COUNTRY" --language "$ODOO_DEFAULT_LANGUAGE"
+    else
+        /entrypoint.sh odoo db init "$ODOO_DB_NAME" --force \
+            --country "$ODOO_DEFAULT_COUNTRY" --language "$ODOO_DEFAULT_LANGUAGE"
+    fi
 fi
 
 if [ "${INSTALL_DEMO_DATA:-false}" = "true" ]; then

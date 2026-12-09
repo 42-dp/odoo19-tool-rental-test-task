@@ -129,6 +129,12 @@ msgstr "Фактична дата повернення не може бути р
 
 #. module: tool_rental
 #. odoo-python
+#: code:addons/tool_rental/wizard/return_wizard.py:0
+msgid "Actual return date cannot be in the future."
+msgstr "Фактична дата повернення не може бути в майбутньому."
+
+#. module: tool_rental
+#. odoo-python
 #: code:addons/tool_rental/models/rental_order.py:0
 msgid "Add at least one tool before issuing the contract."
 msgstr "Додайте щонайменше один інструмент перед видачею договору."

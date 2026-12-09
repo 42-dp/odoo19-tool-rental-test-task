@@ -88,6 +88,10 @@ class TestToolRental(TransactionCase):
 
     def test_copy_paid_contract_starts_as_draft_without_generated_penalties(self):
         source = self._make_order("copy-paid", days=2)
+        source.write({
+            "date_issue": fields.Date.today() - timedelta(days=5),
+            "planned_return_date": fields.Date.today() - timedelta(days=2),
+        })
         source.action_rent()
         source.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
         wizard = self.env["tool.rental.return.wizard"].create({

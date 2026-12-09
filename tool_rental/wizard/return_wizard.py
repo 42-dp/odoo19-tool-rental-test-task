@@ -27,6 +27,8 @@ class ToolRentalReturnWizard(models.TransientModel):
             raise UserError(_("Only paid contracts can be returned."))
         if self.actual_return_date < order.date_issue:
             raise UserError(_("Actual return date cannot be before issue date."))
+        if self.actual_return_date > fields.Date.context_today(self):
+            raise UserError(_("Actual return date cannot be in the future."))
         overdue_days = max(0, (self.actual_return_date - order.planned_return_date).days)
         if overdue_days:
             tool_lines = order.line_ids.filtered(lambda line: line.line_type == "tool" and line.item_id)

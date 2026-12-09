@@ -72,8 +72,8 @@
         <field name="name">RENT/DEMO/0004</field>
         <field name="partner_id" ref="partner_demo_individual"/>
         <field name="user_id" ref="base.user_admin"/>
-        <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
-        <field name="planned_return_date" eval="(datetime.now() + timedelta(days=2)).strftime('%Y-%m-%d')"/>
+        <field name="date_issue" eval="(datetime.now() - timedelta(days=5)).strftime('%Y-%m-%d')"/>
+        <field name="planned_return_date" eval="(datetime.now() - timedelta(days=2)).strftime('%Y-%m-%d')"/>
         <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_ladder'), 'description': 'Extension Ladder', 'days': 1, 'price_per_day': 80})]"/>
     </record>
 
@@ -81,8 +81,8 @@
         <field name="name">RENT/DEMO/0005</field>
         <field name="partner_id" ref="partner_demo_company"/>
         <field name="user_id" ref="base.user_admin"/>
-        <field name="date_issue" eval="time.strftime('%Y-%m-%d')"/>
-        <field name="planned_return_date" eval="(datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')"/>
+        <field name="date_issue" eval="(datetime.now() - timedelta(days=5)).strftime('%Y-%m-%d')"/>
+        <field name="planned_return_date" eval="(datetime.now() - timedelta(days=3)).strftime('%Y-%m-%d')"/>
         <field name="line_ids" eval="[(0, 0, {'line_type': 'tool', 'item_id': ref('item_demo_circular_saw'), 'description': 'Circular Saw', 'days': 1, 'price_per_day': 320})]"/>
     </record>
 
