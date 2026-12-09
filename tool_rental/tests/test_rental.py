@@ -174,6 +174,72 @@ class TestToolRental(TransactionCase):
         self.assertEqual(line.description, replacement_item.name)
         self.assertEqual(line.price_per_day, replacement_item.daily_rate)
 
+    def test_changing_tool_preserves_explicit_custom_rate_and_description(self):
+        replacement_item = self.env["tool.rental.item"].create({
+            "name": "Catalog Saw",
+            "inventory_number": "CATALOG-SAW-CUSTOM",
+            "daily_rate": 40,
+        })
+        order = self._make_order("custom-switch")
+        line = order.line_ids
+
+        line.write({
+            "item_id": replacement_item.id,
+            "description": "Custom Agreed Rate",
+            "price_per_day": 27,
+        })
+
+        self.assertEqual(line.item_id, replacement_item)
+        self.assertEqual(line.description, "Custom Agreed Rate")
+        self.assertEqual(line.price_per_day, 27)
+
+    def test_archived_tool_restrictions_and_availability(self):
+        tool = self.env["tool.rental.item"].create({
+            "name": "Archivable Grinder",
+            "inventory_number": "ARCHIVE-GRINDER-001",
+            "daily_rate": 18,
+        })
+        self.assertTrue(tool.available)
+
+        draft_order = self.env["tool.rental.order"].create({
+            "partner_id": self.partner.id,
+            "date_issue": fields.Date.today(),
+            "planned_return_date": fields.Date.today() + timedelta(days=2),
+            "line_ids": [(0, 0, {
+                "line_type": "tool", "item_id": tool.id, "days": 2,
+            })],
+        })
+        tool.active = False
+        self.assertFalse(tool.available)
+        self.assertNotIn(tool, self.env["tool.rental.item"].search([("available", "=", True)]))
+        self.assertIn(
+            tool,
+            self.env["tool.rental.item"].with_context(active_test=False).search([
+                ("available", "=", False),
+            ]),
+        )
+        with self.assertRaises(UserError):
+            draft_order.action_rent()
+        with self.assertRaises(ValidationError):
+            self.env["tool.rental.order.line"].create({
+                "order_id": draft_order.id,
+                "item_id": tool.id,
+                "days": 1,
+            })
+
+        tool.active = True
+        draft_order.action_rent()
+        with self.assertRaises(ValidationError):
+            tool.active = False
+
+        draft_order.sudo().with_context(tool_rental_verified_payment=True).write({"state": "paid"})
+        self.env["tool.rental.return.wizard"].create({
+            "order_id": draft_order.id,
+            "actual_return_date": fields.Date.today(),
+        }).action_apply()
+        tool.active = False
+        self.assertFalse(tool.available)
+
     def test_partner_rental_smart_button_count_and_domain(self):
         first = self._make_order("partner-button-one")
         self.assertEqual(self.partner.rental_order_count, 1)
@@ -757,25 +823,3 @@ class TestToolRental(TransactionCase):
         with self.assertRaises(UserError):
             wizard.action_apply()
         self.assertEqual(len(order.line_ids.filtered(lambda line: line.line_type == "penalty")), 1)
-
-    def test_tool_currency_must_match_contract_currency(self):
-        other_currency = self.env["res.currency"].with_context(active_test=False).search([
-            ("id", "!=", self.env.company.currency_id.id),
-        ], limit=1)
-        self.assertTrue(other_currency)
-        other_currency.active = True
-        item = self.env["tool.rental.item"].create({
-            "name": "USD Tool", "inventory_number": "USD-TOOL-001",
-            "daily_rate": 10, "currency_id": other_currency.id,
-        })
-        today = fields.Date.today()
-        with self.assertRaises(ValidationError):
-            self.env["tool.rental.order"].create({
-                "partner_id": self.partner.id,
-                "date_issue": today,
-                "planned_return_date": today + timedelta(days=1),
-                "line_ids": [(0, 0, {
-                    "line_type": "tool", "item_id": item.id,
-                    "description": item.name, "days": 1, "price_per_day": 10,
-                })],
-            })

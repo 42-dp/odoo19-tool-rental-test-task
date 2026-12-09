@@ -25,7 +25,7 @@ class ToolRentalItem(models.Model):
         "check(daily_rate >= 0)", "Daily rate cannot be negative."
     )
 
-    @api.depends("rental_line_ids.order_id.state")
+    @api.depends("active", "rental_line_ids.order_id.state")
     def _compute_available(self):
         grouped_items = self.env["tool.rental.order.line"].sudo()._read_group(
             [
@@ -38,7 +38,7 @@ class ToolRentalItem(models.Model):
         )
         occupied_ids = {item.id for item, _count in grouped_items if item}
         for item in self:
-            item.available = item.id not in occupied_ids
+            item.available = item.active and item.id not in occupied_ids
 
     def _search_available(self, operator, value):
         if operator not in ("=", "!="):
@@ -50,8 +50,22 @@ class ToolRentalItem(models.Model):
             [],
         )
         occupied_ids = [item.id for item, in occupied if item]
-        domain = [("id", "not in" if want_available else "in", occupied_ids)]
-        return domain
+        if want_available:
+            return [("active", "=", True), ("id", "not in", occupied_ids)]
+        return ["|", ("active", "=", False), ("id", "in", occupied_ids)]
+
+    @api.constrains("active")
+    def _check_not_archived_while_rented(self):
+        archived = self.filtered(lambda rec: not rec.active)
+        if not archived:
+            return
+        active_rentals = self.env["tool.rental.order.line"].sudo().search_count([
+            ("item_id", "in", archived.ids),
+            ("line_type", "=", "tool"),
+            ("order_id.state", "in", ("rented", "paid")),
+        ])
+        if active_rentals:
+            raise ValidationError(_("An actively rented tool cannot be archived."))
 
     @api.constrains("currency_id")
     def _check_currency_not_changed_incompatible_with_history(self):

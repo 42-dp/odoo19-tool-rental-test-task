@@ -312,7 +312,15 @@ class ToolRentalOrder(models.Model):
             # alone do not refresh a waiting transaction's snapshot. The update
             # makes concurrent issuers serialize or receive a retryable failure.
             _lock_issue_item_rows(self.env.cr, item_ids)
-            self.env["tool.rental.item"].invalidate_model(["issue_lock_version"])
+            self.env["tool.rental.item"].invalidate_model(["issue_lock_version", "active"])
+            inactive_items = self.env["tool.rental.item"].sudo().browse(item_ids).filtered(
+                lambda item: not item.active
+            )
+            if inactive_items:
+                raise UserError(_(
+                    "Archived tools cannot be issued: %s",
+                    ", ".join(inactive_items.mapped("name")),
+                ))
         # Record rules hide other users' lines; availability must be checked globally.
         occupied = self.env["tool.rental.order.line"].sudo().search([
             ("item_id", "in", item_ids), ("order_id.state", "in", ("rented", "paid")),
@@ -420,7 +428,9 @@ class ToolRentalOrderLine(models.Model):
         for vals in vals_list:
             if vals.get("line_type", "tool") != "tool" or not vals.get("item_id"):
                 continue
-            item = self.env["tool.rental.item"].browse(vals["item_id"])
+            item = self.env["tool.rental.item"].sudo().browse(vals["item_id"])
+            if item.exists() and not item.active:
+                raise ValidationError(_("Archived tools cannot be added to a rental contract."))
             if "description" not in vals:
                 vals["description"] = item.name
             if "price_per_day" not in vals:
@@ -456,11 +466,19 @@ class ToolRentalOrderLine(models.Model):
         orders = self.env["tool.rental.order"].browse(sorted(order_ids))
         orders._lock_workflow_rows()
         self.invalidate_recordset(["order_id", "item_id", "line_type"])
-        if vals.get("item_id") and any(line.item_id.id != vals["item_id"] for line in self):
-            # Match the UI onchange for RPC/import writes: changing the catalog
-            # item refreshes the agreed description and daily-rate snapshot.
-            item = self.env["tool.rental.item"].browse(vals["item_id"])
-            vals.update({"description": item.name, "price_per_day": item.daily_rate})
+        if vals.get("item_id"):
+            item = self.env["tool.rental.item"].sudo().browse(vals["item_id"])
+            if item.exists() and not item.active:
+                raise ValidationError(_("Archived tools cannot be added to a rental contract."))
+            if "description" not in vals or "price_per_day" not in vals:
+                changed_lines = self.filtered(lambda line: line.item_id.id != vals["item_id"])
+                if changed_lines and len(changed_lines) < len(self):
+                    return (self - changed_lines).write(vals) and changed_lines.write(vals)
+                if changed_lines:
+                    # Match the UI onchange for RPC/import writes when the caller
+                    # did not supply custom description or agreed rate values.
+                    vals.setdefault("description", item.name)
+                    vals.setdefault("price_per_day", item.daily_rate)
         tracked_fields = ("item_id", "description", "days", "price_per_day")
         old_values = {
             line.id: {field_name: line._history_value(field_name) for field_name in tracked_fields}
