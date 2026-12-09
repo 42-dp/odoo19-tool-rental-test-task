@@ -106,10 +106,7 @@ class ToolRentalOrder(models.Model):
         self.env["tool.rental.order"].invalidate_model(["line_revision"])
 
     def _check_rental_access(self, operation):
-        if not self.env.su and not (
-            self.env.user.has_group("tool_rental.group_tool_rental_user")
-            or self.env.user.has_group("tool_rental.group_tool_rental_manager")
-        ):
+        if not self.env.su and not self.env.user.has_group("tool_rental.group_tool_rental_user"):
             raise AccessError(_("Only rental users or managers can operate on contracts."))
         self.check_access(operation)
 
@@ -284,10 +281,7 @@ class ToolRentalOrder(models.Model):
                 ))
 
     def action_rent(self):
-        if not self.env.su and not (
-            self.env.user.has_group("tool_rental.group_tool_rental_user")
-            or self.env.user.has_group("tool_rental.group_tool_rental_manager")
-        ):
+        if not self.env.su and not self.env.user.has_group("tool_rental.group_tool_rental_user"):
             raise AccessError(_("Only rental users or managers can issue contracts."))
         # Public object methods can be invoked directly over RPC; explicitly apply
         # both model ACLs and record rules before locking or elevating privileges.
@@ -348,8 +342,9 @@ class ToolRentalOrder(models.Model):
         }
 
     def action_cancel(self):
-        if not self.env.user.has_group("tool_rental.group_tool_rental_manager"):
-            raise UserError(_("Only rental managers can cancel contracts."))
+        if not self.env.su and not self.env.user.has_group("tool_rental.group_tool_rental_manager"):
+            raise AccessError(_("Only rental managers can cancel contracts."))
+        self.check_access("write")
         self._lock_workflow_rows()
         for order in self:
             if order.state != "draft":

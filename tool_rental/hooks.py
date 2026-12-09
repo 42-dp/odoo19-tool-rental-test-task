@@ -56,7 +56,7 @@ def post_init_hook(env):
 
     cancelled = demo_record("order_demo_cancelled")
     if cancelled and cancelled.state == "draft":
-        cancelled.with_user(env.ref("base.user_admin")).action_cancel()
+        cancelled.action_cancel()
 
     overdue = demo_record("order_demo_overdue")
     if overdue:

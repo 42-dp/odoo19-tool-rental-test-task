@@ -4,8 +4,16 @@ from odoo import api, fields, models
 class ResPartner(models.Model):
     _inherit = "res.partner"
 
-    rental_order_ids = fields.One2many("tool.rental.order", "partner_id", string="Rentals")
-    rental_order_count = fields.Integer(compute="_compute_rental_order_count")
+    rental_order_ids = fields.One2many(
+        "tool.rental.order",
+        "partner_id",
+        string="Rentals",
+        groups="tool_rental.group_tool_rental_user",
+    )
+    rental_order_count = fields.Integer(
+        compute="_compute_rental_order_count",
+        groups="tool_rental.group_tool_rental_user",
+    )
 
     @api.depends("rental_order_ids")
     def _compute_rental_order_count(self):

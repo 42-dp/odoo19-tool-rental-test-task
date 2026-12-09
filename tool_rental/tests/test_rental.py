@@ -250,6 +250,18 @@ class TestToolRental(TransactionCase):
         self.assertEqual(action["context"]["default_partner_id"], self.partner.id)
         self.assertIn(first, self.partner.rental_order_ids)
 
+    def test_internal_user_without_rental_role_can_read_partner(self):
+        employee = self.env["res.users"].create({
+            "name": "Regular Employee", "login": "regular_employee_partner_read",
+        })
+        [partner_data] = self.partner.with_user(employee).read(["name", "email"])
+        self.assertEqual(partner_data["name"], self.partner.name)
+        visible_fields = self.partner.with_user(employee).fields_get()
+        self.assertNotIn("rental_order_count", visible_fields)
+        self.assertNotIn("rental_order_ids", visible_fields)
+        with self.assertRaises(AccessError):
+            self.partner.with_user(employee).read(["rental_order_count"])
+
     def test_delivery_act_report_template_is_ready(self):
         order = self._make_order("report")
         action = self.env.ref("tool_rental.action_report_tool_rental_delivery")
