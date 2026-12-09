@@ -1,7 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_tool_rental_item_user,tool.rental.item user,model_tool_rental_item,tool_rental.group_tool_rental_user,1,1,1,0
 access_tool_rental_order_user,tool.rental.order user,model_tool_rental_order,tool_rental.group_tool_rental_user,1,1,1,0
-access_tool_rental_order_line_user,tool.rental.order.line user,model_tool_rental_order_line,tool_rental.group_tool_rental_user,1,1,1,0
+access_tool_rental_order_line_user,tool.rental.order.line user,model_tool_rental_order_line,tool_rental.group_tool_rental_user,1,1,1,1
 access_tool_rental_return_wizard_user,tool.rental.return.wizard user,model_tool_rental_return_wizard,tool_rental.group_tool_rental_user,1,1,1,1
 access_tool_rental_item_manager,tool.rental.item manager,model_tool_rental_item,tool_rental.group_tool_rental_manager,1,1,1,1
 access_tool_rental_order_manager,tool.rental.order manager,model_tool_rental_order,tool_rental.group_tool_rental_manager,1,1,1,1

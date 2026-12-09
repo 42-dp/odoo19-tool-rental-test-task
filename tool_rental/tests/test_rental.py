@@ -409,6 +409,17 @@ class TestToolRental(TransactionCase):
             ("id", "in", [own_order.id, other_order.id]),
         ])
         self.assertEqual(orders.ids, [own_order.id])
+        own_line = own_order.line_ids.with_user(user)
+        own_line.unlink()
+        self.assertFalse(own_line.exists())
+        issued_line = self.env["tool.rental.order.line"].with_user(user).create({
+            "order_id": own_order.id,
+            "item_id": self.item.id,
+            "days": 2,
+        })
+        own_order.with_user(user).action_rent()
+        with self.assertRaises(UserError):
+            issued_line.unlink()
         with self.assertRaises(UserError):
             own_order.action_cancel()
         with self.assertRaises(AccessError):
