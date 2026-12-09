@@ -10,6 +10,15 @@ from odoo import _, http
 from odoo.http import request
 
 
+def _sanitize_log_text(value, max_length=255):
+    if not isinstance(value, str) or not value:
+        return False
+    cleaned = value.replace("\x00", "\ufffd")
+    if max_length is not None and len(cleaned) > max_length:
+        return False
+    return cleaned
+
+
 def _amount_has_currency_precision(amount, currency):
     quantum = Decimal(1).scaleb(-currency.decimal_places)
     try:
@@ -36,22 +45,26 @@ class ToolRentalPaymentWebhook(http.Controller):
     def payment(self, **kwargs):
         raw_body = request.httprequest.get_data(cache=True)
         try:
-            payload = json.loads(raw_body)
+            payload = json.loads(raw_body, parse_float=Decimal)
             if not isinstance(payload, dict):
                 payload = {}
-        except (ValueError, UnicodeDecodeError, RecursionError):
+        except (ValueError, UnicodeDecodeError, RecursionError, InvalidOperation):
             payload = {}
         transaction_id = payload.get("transaction_id")
         order_ref = payload.get("order_ref")
-        raw_transaction_id = transaction_id if isinstance(transaction_id, str) else False
+        raw_transaction_id = (
+            transaction_id.replace("\x00", "\ufffd")[:1024]
+            if isinstance(transaction_id, str) and transaction_id
+            else False
+        )
 
         def respond(status, result, detail=None):
             # The endpoint is public by design; sudo is limited to recording the audit log and processing
             # a payment only after its raw-body HMAC has been verified.
             request.env["tool.rental.webhook.log"].sudo().create({
-                "transaction_id": transaction_id if isinstance(transaction_id, str) and len(transaction_id) <= 255 else False,
+                "transaction_id": _sanitize_log_text(transaction_id, max_length=255),
                 "transaction_id_raw": raw_transaction_id,
-                "order_ref": order_ref if isinstance(order_ref, str) and len(order_ref) <= 255 else False,
+                "order_ref": _sanitize_log_text(order_ref, max_length=255),
                 "result": result,
                 "http_status": status,
             })
@@ -74,24 +87,35 @@ class ToolRentalPaymentWebhook(http.Controller):
         ):
             return respond(401, "invalid_signature")
 
+        currency_code = payload.get("currency")
+        status_value = payload.get("status")
         if (
             not isinstance(transaction_id, str)
             or not transaction_id
             or len(transaction_id) > 255
+            or "\x00" in transaction_id
             or not isinstance(order_ref, str)
             or not order_ref
             or len(order_ref) > 255
-            or not isinstance(payload.get("currency"), str)
-            or len(payload["currency"]) != 3
-            or not isinstance(payload.get("status"), str)
-            or not payload["status"]
+            or "\x00" in order_ref
+            or not isinstance(currency_code, str)
+            or len(currency_code) != 3
+            or "\x00" in currency_code
+            or not isinstance(status_value, str)
+            or not status_value
+            or "\x00" in status_value
             or "amount" not in payload
         ):
             return respond(422, "invalid_payload")
 
+        raw_amount = payload["amount"]
+        if isinstance(raw_amount, bool) or not isinstance(raw_amount, (int, Decimal, str)):
+            return respond(422, "invalid_amount")
         try:
-            incoming_amount = Decimal(str(payload["amount"]))
-        except (InvalidOperation, TypeError):
+            incoming_amount = (
+                raw_amount if isinstance(raw_amount, Decimal) else Decimal(raw_amount)
+            )
+        except (InvalidOperation, ValueError, TypeError):
             return respond(422, "invalid_amount")
         if not incoming_amount.is_finite() or incoming_amount < 0 or incoming_amount > Decimal("999999999999999.99"):
             return respond(422, "invalid_amount")

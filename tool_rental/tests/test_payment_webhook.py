@@ -271,6 +271,40 @@ class TestToolRentalPaymentWebhook(HttpCase):
         trailing_zero = self._send_raw(trailing_zero_body, trailing_zero_signature)
         self.assertEqual(trailing_zero.status_code, 200)
 
+    def test_high_precision_json_amount_is_not_collapsed_by_float(self):
+        # 50.000000000000001 collapses to 50.0 if decoded via Python float.
+        body = self._payload().replace(b'"amount":50.0', b'"amount":50.000000000000001')
+        signature = hmac.new(self.secret.encode(), body, hashlib.sha256).hexdigest()
+        response = self._send_raw(body, signature)
+        self.assertEqual(response.status_code, 422)
+        self.order.invalidate_recordset(["state"])
+        self.assertEqual(self.order.state, "rented")
+
+    def test_nul_bytes_and_huge_transaction_id_are_logged_safely(self):
+        log_model = self.env["tool.rental.webhook.log"].sudo()
+        last_log_id = log_model.search([], order="id desc", limit=1).id or 0
+
+        nul_body = self._payload(transaction_id="tx\x00bad", order_ref="RENT\x00BAD")
+        unsigned_nul = self._send_raw(nul_body, "0" * 64)
+        self.assertEqual(unsigned_nul.status_code, 401)
+
+        signed_nul_sig = hmac.new(self.secret.encode(), nul_body, hashlib.sha256).hexdigest()
+        signed_nul = self._send_raw(nul_body, signed_nul_sig)
+        self.assertEqual(signed_nul.status_code, 422)
+
+        huge_tx = "y" * 5000
+        huge_body = self._payload(transaction_id=huge_tx)
+        unsigned_huge = self._send_raw(huge_body, "0" * 64)
+        self.assertEqual(unsigned_huge.status_code, 401)
+
+        log_model.invalidate_model()
+        new_logs = log_model.search([("id", ">", last_log_id)], order="id asc")
+        self.assertEqual(len(new_logs), 3)
+        self.assertEqual(new_logs[0].transaction_id, "tx\ufffdbad")
+        self.assertEqual(new_logs[0].order_ref, "RENT\ufffdBAD")
+        self.assertEqual(new_logs[2].transaction_id_raw, "y" * 1024)
+        self.assertFalse(new_logs[2].transaction_id)
+
     def test_not_found_amount_currency_and_malformed_requests_are_logged(self):
         log_model = self.env["tool.rental.webhook.log"].sudo()
         last_log_id = log_model.search([], order="id desc", limit=1).id or 0
