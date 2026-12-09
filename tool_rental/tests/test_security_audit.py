@@ -1,8 +1,30 @@
+from datetime import timedelta
+
 from odoo.exceptions import AccessError
+from odoo import fields
 from odoo.tests import TransactionCase
 
 
 class TestToolRentalAuditAccess(TransactionCase):
+    def test_webhook_log_retention_removes_only_expired_records(self):
+        log_model = self.env["tool.rental.webhook.log"].sudo()
+        expired = log_model.create({
+            "transaction_id": "expired-log-test",
+            "result": "invalid_signature",
+            "http_status": 401,
+            "received_at": fields.Datetime.now() - timedelta(days=181),
+        })
+        recent = log_model.create({
+            "transaction_id": "recent-log-test",
+            "result": "paid",
+            "http_status": 200,
+        })
+
+        log_model._cron_cleanup_old_logs()
+
+        self.assertFalse(expired.exists())
+        self.assertTrue(recent.exists())
+
     def test_manager_can_read_but_cannot_mutate_payment_audit_records(self):
         manager = self.env["res.users"].create({
             "name": "Audit Manager",

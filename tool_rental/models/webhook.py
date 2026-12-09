@@ -1,4 +1,6 @@
-from odoo import fields, models
+from datetime import timedelta
+
+from odoo import api, fields, models
 
 
 class ToolRentalPayment(models.Model):
@@ -28,3 +30,11 @@ class ToolRentalWebhookLog(models.Model):
     order_ref = fields.Char()
     result = fields.Char(required=True, index=True)
     http_status = fields.Integer(required=True)
+
+    @api.model
+    def _cron_cleanup_old_logs(self):
+        cutoff = fields.Datetime.now() - timedelta(days=180)
+        expired_logs = self.sudo().search([("received_at", "<", cutoff)])
+        count = len(expired_logs)
+        expired_logs.unlink()
+        return count
