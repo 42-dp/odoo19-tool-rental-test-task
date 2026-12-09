@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="view_tool_rental_item_search" model="ir.ui.view">
+        <field name="name">tool.rental.item.search</field>
+        <field name="model">tool.rental.item</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="inventory_number"/>
+                <filter name="available" string="Available" domain="[('available', '=', True)]"/>
+                <filter name="unavailable" string="Unavailable" domain="[('available', '=', False)]"/>
+                <separator/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
     <record id="view_tool_rental_item_list" model="ir.ui.view">
         <field name="name">tool.rental.item.list</field>
         <field name="model">tool.rental.item</field>
@@ -14,6 +29,7 @@
             </list>
         </field>
     </record>
+
     <record id="view_tool_rental_item_form" model="ir.ui.view">
         <field name="name">tool.rental.item.form</field>
         <field name="model">tool.rental.item</field>
@@ -28,12 +44,28 @@
                         <field name="available" readonly="1"/>
                         <field name="active"/>
                     </group>
-                    <notebook><page string="Rental History"><field name="rental_line_ids"><list><field name="order_id"/><field name="days"/><field name="subtotal"/></list></field></page></notebook>
+                    <notebook>
+                        <page string="Rental History">
+                            <field name="rental_line_ids" readonly="1">
+                                <list>
+                                    <field name="order_id"/>
+                                    <field name="days"/>
+                                    <field name="price_per_day"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="subtotal"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
     </record>
+
     <record id="action_tool_rental_items" model="ir.actions.act_window">
-        <field name="name">Tools</field><field name="res_model">tool.rental.item</field><field name="view_mode">list,form</field>
+        <field name="name">Tools</field>
+        <field name="res_model">tool.rental.item</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_tool_rental_item_search"/>
     </record>
 </odoo>

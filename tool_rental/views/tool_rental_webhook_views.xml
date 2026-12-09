@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_tool_rental_payment_search" model="ir.ui.view">
+        <field name="name">tool.rental.payment.search</field>
+        <field name="model">tool.rental.payment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="transaction_id"/>
+                <field name="order_id"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_tool_rental_payment_list" model="ir.ui.view">
+        <field name="name">tool.rental.payment.list</field>
+        <field name="model">tool.rental.payment</field>
+        <field name="arch" type="xml">
+            <list string="Payments" create="0" edit="0" delete="0">
+                <field name="received_at"/>
+                <field name="transaction_id"/>
+                <field name="order_id"/>
+                <field name="amount"/>
+                <field name="currency_id" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_tool_rental_payment_form" model="ir.ui.view">
+        <field name="name">tool.rental.payment.form</field>
+        <field name="model">tool.rental.payment</field>
+        <field name="arch" type="xml">
+            <form string="Payment" create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <field name="transaction_id"/>
+                        <field name="order_id"/>
+                        <field name="amount"/>
+                        <field name="currency_id"/>
+                        <field name="received_at"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_tool_rental_payments" model="ir.actions.act_window">
+        <field name="name">Payments</field>
+        <field name="res_model">tool.rental.payment</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_tool_rental_payment_search"/>
+    </record>
+
+    <record id="view_tool_rental_webhook_log_search" model="ir.ui.view">
+        <field name="name">tool.rental.webhook.log.search</field>
+        <field name="model">tool.rental.webhook.log</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="transaction_id"/>
+                <field name="order_ref"/>
+                <field name="result"/>
+                <filter name="succeeded" string="Succeeded" domain="[('http_status', '=', 200)]"/>
+                <filter name="rejected" string="Rejected" domain="[('http_status', '!=', 200)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_tool_rental_webhook_log_list" model="ir.ui.view">
+        <field name="name">tool.rental.webhook.log.list</field>
+        <field name="model">tool.rental.webhook.log</field>
+        <field name="arch" type="xml">
+            <list
+                string="Webhook Logs"
+                create="0"
+                edit="0"
+                delete="0"
+                decoration-success="http_status == 200"
+                decoration-danger="http_status &gt;= 400"
+            >
+                <field name="received_at"/>
+                <field name="transaction_id"/>
+                <field name="order_ref"/>
+                <field name="result"/>
+                <field name="http_status"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_tool_rental_webhook_log_form" model="ir.ui.view">
+        <field name="name">tool.rental.webhook.log.form</field>
+        <field name="model">tool.rental.webhook.log</field>
+        <field name="arch" type="xml">
+            <form string="Webhook Log" create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <field name="received_at"/>
+                        <field name="http_status"/>
+                        <field name="result"/>
+                        <field name="order_ref"/>
+                        <field name="transaction_id"/>
+                        <field name="transaction_id_raw"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_tool_rental_webhook_logs" model="ir.actions.act_window">
+        <field name="name">Webhook Logs</field>
+        <field name="res_model">tool.rental.webhook.log</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_tool_rental_webhook_log_search"/>
+    </record>
+</odoo>

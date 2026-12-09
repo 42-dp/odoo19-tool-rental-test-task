@@ -9,13 +9,28 @@ class ToolRentalReturnWizard(models.TransientModel):
     order_id = fields.Many2one("tool.rental.order", required=True, readonly=True)
     actual_return_date = fields.Date(required=True, default=fields.Date.context_today)
     overdue_days = fields.Integer(compute="_compute_overdue_days")
+    currency_id = fields.Many2one(related="order_id.currency_id", readonly=True)
+    penalty_amount = fields.Monetary(compute="_compute_overdue_days", currency_field="currency_id")
 
-    @api.depends("actual_return_date", "order_id.planned_return_date")
+    @api.depends("actual_return_date", "order_id.planned_return_date", "order_id.line_ids.price_per_day")
     def _compute_overdue_days(self):
         for wizard in self:
-            wizard.overdue_days = max(
-                0, (wizard.actual_return_date - wizard.order_id.planned_return_date).days
-            ) if wizard.actual_return_date and wizard.order_id.planned_return_date else 0
+            overdue_days = (
+                max(0, (wizard.actual_return_date - wizard.order_id.planned_return_date).days)
+                if wizard.actual_return_date and wizard.order_id.planned_return_date
+                else 0
+            )
+            wizard.overdue_days = overdue_days
+            if overdue_days > 0:
+                tool_lines = wizard.order_id.line_ids.filtered(
+                    lambda line: line.line_type == "tool" and line.item_id
+                )
+                wizard.penalty_amount = sum(
+                    wizard.order_id.currency_id.round(line.price_per_day * 1.5) * overdue_days
+                    for line in tool_lines
+                )
+            else:
+                wizard.penalty_amount = 0.0
 
     def action_apply(self):
         self.ensure_one()

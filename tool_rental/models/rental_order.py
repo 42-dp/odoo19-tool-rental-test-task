@@ -48,9 +48,16 @@ class ToolRentalOrder(models.Model):
     state = fields.Selection(
         [("draft", "Draft"), ("rented", "Rented"), ("paid", "Paid"),
          ("returned", "Returned"), ("cancelled", "Cancelled")],
-        required=True, default="draft", tracking=True, index=True,
+        required=True, default="draft", tracking=True, index=True, group_expand=True,
     )
     is_overdue = fields.Boolean(compute="_compute_is_overdue", store=True, index=True)
+    payment_ids = fields.One2many(
+        "tool.rental.payment",
+        "order_id",
+        string="Payments",
+        readonly=True,
+        groups="tool_rental.group_tool_rental_manager",
+    )
 
     _rental_name_unique = models.Constraint(
         "unique(name)", "Rental reference must be unique."

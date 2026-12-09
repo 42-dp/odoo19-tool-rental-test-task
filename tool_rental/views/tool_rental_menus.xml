@@ -1,6 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <menuitem id="menu_tool_rental_root" name="Tool Rental" sequence="35" groups="tool_rental.group_tool_rental_user"/>
-    <menuitem id="menu_tool_rental_orders" name="Contracts" parent="menu_tool_rental_root" action="action_tool_rental_orders" sequence="10" groups="tool_rental.group_tool_rental_user"/>
-    <menuitem id="menu_tool_rental_items" name="Tools" parent="menu_tool_rental_root" action="action_tool_rental_items" sequence="20" groups="tool_rental.group_tool_rental_user"/>
+    <menuitem
+        id="menu_tool_rental_root"
+        name="Tool Rental"
+        sequence="35"
+        groups="tool_rental.group_tool_rental_user"
+    />
+    <menuitem
+        id="menu_tool_rental_orders"
+        name="Contracts"
+        parent="menu_tool_rental_root"
+        action="action_tool_rental_orders"
+        sequence="10"
+        groups="tool_rental.group_tool_rental_user"
+    />
+    <menuitem
+        id="menu_tool_rental_items"
+        name="Tools"
+        parent="menu_tool_rental_root"
+        action="action_tool_rental_items"
+        sequence="20"
+        groups="tool_rental.group_tool_rental_user"
+    />
+    <menuitem
+        id="menu_tool_rental_audit"
+        name="Audit"
+        parent="menu_tool_rental_root"
+        sequence="30"
+        groups="tool_rental.group_tool_rental_manager"
+    />
+    <menuitem
+        id="menu_tool_rental_payments"
+        name="Payments"
+        parent="menu_tool_rental_audit"
+        action="action_tool_rental_payments"
+        sequence="10"
+        groups="tool_rental.group_tool_rental_manager"
+    />
+    <menuitem
+        id="menu_tool_rental_webhook_logs"
+        name="Webhook Logs"
+        parent="menu_tool_rental_audit"
+        action="action_tool_rental_webhook_logs"
+        sequence="20"
+        groups="tool_rental.group_tool_rental_manager"
+    />
 </odoo>

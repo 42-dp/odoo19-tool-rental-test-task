@@ -817,8 +817,10 @@ class TestToolRental(TransactionCase):
             "actual_return_date": order.planned_return_date + timedelta(days=1),
         })
         self.assertEqual(wizard.overdue_days, 1)
+        self.assertEqual(wizard.penalty_amount, 15)
         wizard.actual_return_date = actual_date
         self.assertEqual(wizard.overdue_days, 2)
+        self.assertEqual(wizard.penalty_amount, 30)
         wizard.action_apply()
         penalties = order.line_ids.filtered(lambda line: line.line_type == "penalty")
         self.assertEqual(len(penalties), 1)
