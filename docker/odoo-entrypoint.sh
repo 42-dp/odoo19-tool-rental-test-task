@@ -24,6 +24,9 @@ target = Path("/tmp/odoo.conf")
 target.write_text(source)
 target.chmod(0o600)
 '
+# The official Odoo entrypoint drops privileges to the `odoo` user before
+# starting the server, so the generated config must be readable by that user.
+chown odoo:odoo /tmp/odoo.conf
 if [ "${INSTALL_DEMO_DATA:-false}" = "true" ]; then
     exec /entrypoint.sh odoo --config=/tmp/odoo.conf --with-demo "$@"
 else
